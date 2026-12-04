@@ -58,17 +58,18 @@ on the ARM tablet itself, and release builds run on GitHub Actions.
 - Icons are 13 small SVGs instead of a 34 MB icon-font package. Tool art is 4 SVGs of about 1 KB each.
 - Size, measured on the first builds: one APK per processor type, since a single APK for all three is 61.5 MB (native code is
   stored uncompressed). The arm64 APK is about 22 MB, 6 MB of it the PDF engine. iOS 9.4 MB, Linux 12.5 MB, Windows 14.8 MB (zipped).
+  Measured split APKs: arm64-v8a 22 MB, armeabi-v7a 18 MB, x86_64 24 MB.
   Budget from M3 on: arm64 APK under 30 MB, drawing at the screen's refresh rate on a mid-range tablet.
 
 **Sideload only, on every platform** (no stores):
 
 | Platform | File | How to install |
 |---|---|---|
-| Android | `.apk` (one per processor; arm64 for almost all devices) | Allow "install unknown apps" for your browser or file manager, open the APK. Once the project signing key is in the repository secrets (README → Develop), new versions install over old ones and keep the boards; until then, uninstall the old version first. |
+| Android | `.apk` per processor: arm64-v8a (almost all devices), armeabi-v7a (older 32-bit), x86_64 | Allow "install unknown apps" for your browser or file manager, open the APK. Once the project signing key is in the repository secrets (README → Develop), new versions install over old ones and keep the boards; until then, uninstall the old version first. |
 | iOS / iPadOS | unsigned `.ipa` | AltStore or Sideloadly re-signs it with your Apple ID. A free Apple ID must refresh every 7 days (AltStore does it automatically). |
-| Windows | `.zip` | Unzip, run `boarded.exe`. SmartScreen: More info → Run anyway (the app is not code-signed). |
+| Windows | `.zip` for x64 or arm64 | Unzip, run `boarded.exe`. SmartScreen: More info → Run anyway (the app is not code-signed). |
 | macOS | `.dmg` | Drag to Applications. First start: right-click → Open (not notarized). |
-| Linux | `.tar.gz` | Unpack, run `BoardedApp/boarded`. Needs GTK 3. |
+| Linux | `.tar.gz` for x64 or arm64 | Unpack, run `BoardedApp/boarded`. Needs GTK 3. |
 
 **"Show all PDFs on the device"** differs by platform:
 - **Android**: walk shared storage once the user grants *All files access*. That's allowed for sideloaded apps; the Play Store would refuse it.
