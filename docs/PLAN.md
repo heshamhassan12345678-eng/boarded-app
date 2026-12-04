@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1 (assets) and M2 (app shell + builds) are done.** Drawing starts at M3.
+Status: **M1 (assets) and M2 (app shell + builds) are done.** Drawing starts at M3. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -24,12 +24,12 @@ Every control in the annotated sketch, with what it does:
 | Pen | Settings: standard colours (6 × 4), custom colours (+, eyedropper), weight | M3 drawing, M4 panel |
 | Marker | Settings: 6 highlighter inks, custom colours, weight, **Smart Drawing** | M3 drawing, M4 panel, M7 Smart Drawing |
 | Chosen pen or marker | "becomes a bit bigger and gets colored the chosen color" | **M2** done |
-| Eraser | "Choose from the three eraser types": part, lasso, pixel | M3 |
+| Eraser | "Choose from the three eraser types": **part** (removes a whole stroke or shape it touches), lasso, pixel | M3 |
 | Ruler | "contains geometric tools" | M5 |
 | Text | Settings bar: font (Inter), size (16), colour, bold, italic, underline, strikethrough | M4 |
-| Shapes | "Choose shape to add": 12 shapes + "All shapes" | M4 |
+| Shapes | "Choose shape to add": 12 flat shapes + "All shapes", **plus 3D shapes**: cube, cuboid, cylinder, cone, sphere, pyramid, triangular prism, drawn as line drawings with dashed hidden edges, the way they are drawn in maths class | M4 (flat), M5 (3D) |
 | Arrow | Settings: thickness (100%), tip (2 styles), colour | M4 |
-| More (9 dots) | not described | **open question** |
+| More (9 dots) | A few extra tools, **including a calculator**. Every icon is plain white like the rest of the toolbar (not the coloured calculator art) | M4 |
 | Zoom (bottom left) | "Shows how much you are zoomed in or out" | **M2** shows 100%; live from M3 |
 | Undo / redo (bottom left) | "Undo or redo action" | **M2** buttons; history from M3 |
 | Page switcher (bottom right) | "If no page before does nothing; if no page after makes a new one" | **M2** done and tested |
@@ -83,8 +83,8 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | M1 ✅ | Assets usable | Cut-outs have no halo, SVGs match the art (IoU ≥ 0.995), tint model reproduces the yellow marker. `tool/assets/test_assets.py` 9/9 |
 | M2 ✅ | App shell + builds | Concept layout, page rules, tool choice + tint, actions menu. 24 tests. CI + build workflow for 6 platforms |
 | M3 | Drawing | Pen (pressure), marker, 3 erasers, undo/redo, two-finger zoom/pan with live zoom %, pages keep their content, autosave |
-| M4 | Tool panels | Colour grid + custom colours + eyedropper + weight; select (lasso/part) with move, copy, delete; shapes; arrow settings; text tool and bar |
-| M5 | Geometry | Ruler you can draw along, protractor, set square, compass |
+| M4 | Tool panels | Colour grid + custom colours + eyedropper + weight; select (lasso/part) with move, copy, delete; flat shapes; arrow settings; text tool and bar; More menu with the calculator |
+| M5 | Geometry | Ruler you can draw along, protractor, set square, compass; 3D shapes (resizable, dashed hidden edges) |
 | M6 | PDF | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery |
 | M7 | Polish → v0.2.0 | Smart Drawing (shape recognition), export PNG/PDF, page backgrounds (plain/grid/lines), app icon, settings, tested on a tablet |
 
@@ -95,12 +95,14 @@ Each milestone ends with green CI and installable builds for all six platforms.
 - The zoom pill resets to 100% when tapped (from M3).
 - Release builds are pre-releases on the repository's Releases page, made when a `v*` tag is pushed.
 
-## 5. Questions for you
-1. **More (9 dots)**: what should it hold? There is calculator art in Assets, so a calculator seems intended. Sticky notes, images, timer?
-2. **Part eraser**: remove whole strokes it touches (my reading), or something else?
-3. **App icon**: should it use the pen art on the dark toolbar colour, or do you have a design?
-4. **Repository visibility**: it is private. Free private repos get 2,000 Actions minutes a month, and macOS/iOS builds count 10×,
-   so one full six-platform build costs about 200 minutes. A public repo builds for free.
+## 5. Your answers (2026-12-04)
+- **More (9 dots)**: a few tools, including a calculator, with a plain white icon. The calculator uses the Material Symbols
+  `calculate` icon (`assets/icons/calculator.svg`); the coloured calculator art stays in `design/raster` only.
+  Proposed companions, to confirm or swap: **timer/stopwatch**, **sticky note**, **insert image**.
+- **Part eraser**: removes a whole stroke or a whole shape.
+- **Shapes**: also 3D shapes (listed in the table above).
+- **App icon**: no design yet. The Flutter placeholder stays until there is one (M7).
+- **Repository**: public, so GitHub Actions builds cost nothing.
 
 ## 6. Risks
 - A free Apple ID means 7-day iOS installs. AltStore refreshes them; a paid developer account would remove the limit.

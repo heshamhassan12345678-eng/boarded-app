@@ -16,7 +16,7 @@ on a dark or white background, with stray lines at the edges. The icons were fin
 | `pen.png`, `marker.png`, `eraser.png` | `file_0000…65d0….png`: the lossless original behind the screenshots | 483×255, 472×286, 444×212 |
 | `highlighter-yellow.png` | `file_0000…8f50….png` | 468×282 |
 | `ruler.png` | `Screenshot_…23-48-07…jpg` (only source) | 682×270 |
-| `calculator.png` | `1795717187567.jpg` | 519×722 |
+| `calculator.png` | `1795717187567.jpg`; kept as a master only: in the app the calculator gets a plain white icon (`../assets/icons/calculator.svg`) | 519×722 |
 
 How the background was removed. Each edge pixel is a blend `P = a·F + (1−a)·B` of the object colour F and the
 background B:

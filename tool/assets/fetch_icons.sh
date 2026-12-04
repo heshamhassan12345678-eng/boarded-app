@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 ICONS=(
   arrow_selector_tool:select touch_app:hand lasso_select:lasso text_fields:text shapes:shapes
   line_end:arrow apps:more undo:undo redo:redo arrow_back:page_previous arrow_forward:page_next
-  picture_as_pdf:pdf close:close
+  picture_as_pdf:pdf close:close calculate:calculator
 )
 mkdir -p assets/icons design/icons
 for pair in "${ICONS[@]}"; do
