@@ -47,6 +47,6 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Boarded App
+# Boarded
 .superpowers/
 __pycache__/

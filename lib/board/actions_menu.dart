@@ -61,7 +61,7 @@ class ActionsDrawer extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: Text(
-              'Boarded App',
+              'Boarded',
               style: TextStyle(color: BoardedColors.onPanelMuted, fontSize: 13),
             ),
           ),

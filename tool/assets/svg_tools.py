@@ -25,7 +25,7 @@ OUT = os.path.join(ROOT, "assets", "tools")
 def svg(name: str, w: int, h: int, body: str, note: str) -> str:
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">\n'
-        f"  <!-- Boarded App {name}. {note} -->\n{body}</svg>\n"
+        f"  <!-- Boarded {name}. {note} -->\n{body}</svg>\n"
     )
 
 

@@ -1,4 +1,4 @@
-# Boarded App: plan (v2)
+# Boarded: plan (v2)
 
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
@@ -69,7 +69,7 @@ on the ARM tablet itself, and release builds run on GitHub Actions.
 | iOS / iPadOS | unsigned `.ipa` | AltStore or Sideloadly re-signs it with your Apple ID. A free Apple ID must refresh every 7 days (AltStore does it automatically). |
 | Windows | `Setup.exe` for x64 or arm64 (Inno Setup: per-user install without admin, Start menu, uninstaller; C++ runtime included), or a portable `.zip` | Run the setup. SmartScreen: More info → Run anyway (the app is not code-signed). |
 | macOS | `.dmg` (universal: Intel + Apple silicon) | Drag to Applications. First start: open once, then System Settings → Privacy & Security → Open Anyway (not notarized). |
-| Linux | `.deb` for amd64 or arm64 (installs to /opt/boarded-app, menu entry, `boarded-app` command), or `.tar.gz` for other distros | `sudo apt install ./boarded-app_….deb`. The tar.gz: unpack, run `BoardedApp/boarded` (needs GTK 3). |
+| Linux | `.deb` for amd64 or arm64 (installs to /opt/boarded, menu entry, `boarded` command), or `.tar.gz` for other distros | `sudo apt install ./boarded_….deb`. The tar.gz: unpack, run `Boarded/boarded` (needs GTK 3). |
 
 **"Show all PDFs on the device"** differs by platform:
 - **Android**: walk shared storage once the user grants *All files access*. That's allowed for sideloaded apps; the Play Store would refuse it.

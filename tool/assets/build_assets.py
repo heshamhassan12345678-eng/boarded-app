@@ -1,4 +1,4 @@
-"""Build Boarded App's assets from the raw files in the original Assets folder.
+"""Build Boarded's assets from the raw files in the original Assets folder.
 
     python tool/assets/build_assets.py [--src "/mnt/android/Boarded app/Assets"] [--concept "<folder>"]
 

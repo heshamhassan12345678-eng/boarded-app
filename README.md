@@ -1,4 +1,4 @@
-# Boarded App
+# Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
 **Very early beta (0.1.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
@@ -20,16 +20,16 @@ Pick your device; each link downloads the newest version.
 
 | Device | Download | Install |
 |---|---|---|
-| **Windows** (most PCs) | [Installer (x64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-windows-x64-setup.exe) · [portable zip](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-windows-x64.zip) | Run the installer. If SmartScreen warns: **More info → Run anyway**. Remove it in Settings → Apps. |
-| **Windows on ARM** (Snapdragon) | [Installer (ARM64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-windows-arm64-setup.exe) · [portable zip](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-windows-arm64.zip) | Same as above. |
-| **macOS** (Intel and Apple silicon) | [Disk image (.dmg)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-macos.dmg) | Open it, drag **Boarded App** to **Applications**. First launch: open it once, then **System Settings → Privacy & Security → Open Anyway**. |
-| **Ubuntu, Debian, Mint, Raspberry Pi OS** (64-bit PC) | [.deb (amd64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/boarded-app_amd64.deb) | Double-click it, or `sudo apt install ./boarded-app_amd64.deb`. Start it from the app menu. |
-| Same, on **ARM** (Raspberry Pi 4/5 64-bit, ARM laptops) | [.deb (arm64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/boarded-app_arm64.deb) | `sudo apt install ./boarded-app_arm64.deb` |
-| Other Linux | [x64 .tar.gz](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-linux-x64.tar.gz) · [arm64 .tar.gz](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-linux-arm64.tar.gz) | Unpack, run `BoardedApp/boarded` (needs GTK 3). |
-| **Android** (almost every phone and tablet) | [APK (arm64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-android-arm64-v8a.apk) | Open it and allow installing from this source. |
-| Older 32-bit Android | [APK (armv7)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-android-armeabi-v7a.apk) | Same. |
-| Android emulator, Chromebook | [APK (x86_64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-android-x86_64.apk) | Same. |
-| **iPhone / iPad** | [IPA (unsigned)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/BoardedApp-ios-unsigned.ipa) | Install with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), which sign it with your Apple ID. |
+| **Windows** (most PCs) | [Installer (x64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-windows-x64-setup.exe) · [portable zip](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-windows-x64.zip) | Run the installer. If SmartScreen warns: **More info → Run anyway**. Remove it in Settings → Apps. |
+| **Windows on ARM** (Snapdragon) | [Installer (ARM64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-windows-arm64-setup.exe) · [portable zip](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-windows-arm64.zip) | Same as above. |
+| **macOS** (Intel and Apple silicon) | [Disk image (.dmg)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-macos.dmg) | Open it, drag **Boarded** to **Applications**. First launch: open it once, then **System Settings → Privacy & Security → Open Anyway**. |
+| **Ubuntu, Debian, Mint, Raspberry Pi OS** (64-bit PC) | [.deb (amd64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/boarded_amd64.deb) | Double-click it, or `sudo apt install ./boarded_amd64.deb`. Start it from the app menu. |
+| Same, on **ARM** (Raspberry Pi 4/5 64-bit, ARM laptops) | [.deb (arm64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/boarded_arm64.deb) | `sudo apt install ./boarded_arm64.deb` |
+| Other Linux | [x64 .tar.gz](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-linux-x64.tar.gz) · [arm64 .tar.gz](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-linux-arm64.tar.gz) | Unpack, run `Boarded/boarded` (needs GTK 3). |
+| **Android** (almost every phone and tablet) | [APK (arm64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-android-arm64-v8a.apk) | Open it and allow installing from this source. |
+| Older 32-bit Android | [APK (armv7)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-android-armeabi-v7a.apk) | Same. |
+| Android emulator, Chromebook | [APK (x86_64)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-android-x86_64.apk) | Same. |
+| **iPhone / iPad** | [IPA (unsigned)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-ios-unsigned.ipa) | Install with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), which sign it with your Apple ID. |
 
 All versions and release notes: [Releases](https://github.com/heshamhassan12345678-eng/boarded-app/releases).
 Android updates: uninstall the old version first, until the APKs have a permanent signing key (see Develop).

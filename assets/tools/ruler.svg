@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 682 270" width="682" height="270">
-  <!-- Boarded App ruler. Fixed colours. -->
+  <!-- Boarded ruler. Fixed colours. -->
   <path fill="#FED449" d="M0 7.95H592.05C653.55 7.95 674.05 30.83 674.05 99.45V170.56C674.05 257.49 669.7 262.06 587.05 262.06H0Z"/>
   <g fill="#9A7834">
     <rect x="25.25" y="185.30" width="20.86" height="60.10" rx="10.43"/>

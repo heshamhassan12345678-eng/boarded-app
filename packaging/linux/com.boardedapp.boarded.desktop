@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Boarded App
+Name=Boarded
 GenericName=Whiteboard
 Comment=A light school whiteboard with a PDF viewer
-Exec=boarded-app
+Exec=boarded
 Icon=com.boardedapp.boarded
 Terminal=false
 Categories=Education;Graphics;

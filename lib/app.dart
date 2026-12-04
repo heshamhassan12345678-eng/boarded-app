@@ -8,7 +8,7 @@ class BoardedApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Boarded App',
+    title: 'Boarded',
     debugShowCheckedModeBanner: false,
     theme: boardedTheme(),
     home: const BoardScreen(),
