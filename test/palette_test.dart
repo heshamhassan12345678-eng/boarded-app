@@ -36,4 +36,27 @@ void main() {
     expect(tools.penColor, defaultPenColour);
     expect(tools.markerColor, defaultHighlighterColour);
   });
+
+  test('starting colours can be given', () {
+    final tools = ToolController(
+      penColor: penColours[6],
+      markerColor: highlighterColours[2],
+    );
+    expect(tools.penColor, penColours[6]);
+    expect(tools.markerColor, highlighterColours[2]);
+  });
+
+  test('changing a colour redraws the toolbar once, and only on a change', () {
+    final tools = ToolController();
+    var notified = 0;
+    tools.addListener(() => notified++);
+    tools.penColor = penColours[10];
+    expect(tools.penColor, penColours[10]);
+    expect(notified, 1);
+    tools.penColor = penColours[10];
+    expect(notified, 1, reason: 'same colour, nothing to redraw');
+    tools.markerColor = highlighterColours[3];
+    expect(tools.markerColor, highlighterColours[3]);
+    expect(notified, 2);
+  });
 }

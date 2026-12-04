@@ -121,6 +121,16 @@ void main() {
     expect(find.text('PDF mode'), findsOneWidget);
   });
 
+  testWidgets('PDF mode closes the menu and says it is coming', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('actions-handle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('action-pdf-mode')));
+    await tester.pumpAndSettle();
+    expect(find.text('PDF mode'), findsNothing, reason: 'menu closed');
+    expect(find.text('PDF mode arrives in the next beta.'), findsOneWidget);
+  });
+
   testWidgets('fits a phone in landscape without overflow', (tester) async {
     await pumpApp(tester, size: const Size(740, 360));
     expect(tester.takeException(), isNull);

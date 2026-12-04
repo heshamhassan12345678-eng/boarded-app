@@ -33,7 +33,7 @@ Needs Flutter 3.50.1 (Dart 3.14).
 
 ```sh
 flutter pub get
-flutter test                      # 21 tests
+flutter test                      # 24 tests
 flutter analyze
 dart format lib test
 flutter run                       # on a connected device or this desktop

@@ -25,20 +25,34 @@ enum Tool {
 /// Which tool is chosen and the colours of the pen and marker.
 class ToolController extends ChangeNotifier {
   ToolController({
-    this.penColor = defaultPenColour,
-    this.markerColor = defaultHighlighterColour,
+    this._penColor = defaultPenColour,
+    this._markerColor = defaultHighlighterColour,
   });
 
   /// The pen is ready when the app opens, so a teacher can write straight away.
   Tool _tool = Tool.pen;
-  Color penColor;
-  Color markerColor;
+  Color _penColor;
+  Color _markerColor;
 
   Tool get tool => _tool;
+  Color get penColor => _penColor;
+  Color get markerColor => _markerColor;
 
   void choose(Tool tool) {
     if (tool == _tool) return;
     _tool = tool;
+    notifyListeners();
+  }
+
+  set penColor(Color color) {
+    if (color == _penColor) return;
+    _penColor = color;
+    notifyListeners();
+  }
+
+  set markerColor(Color color) {
+    if (color == _markerColor) return;
+    _markerColor = color;
     notifyListeners();
   }
 }

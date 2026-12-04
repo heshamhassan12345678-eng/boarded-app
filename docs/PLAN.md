@@ -81,7 +81,7 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | | Milestone | Done when |
 |---|---|---|
 | M1 ✅ | Assets usable | Cut-outs have no halo, SVGs match the art (IoU ≥ 0.995), tint model reproduces the yellow marker. `tool/assets/test_assets.py` 9/9 |
-| M2 ✅ | App shell + builds | Concept layout, page rules, tool choice + tint, actions menu. 21 tests. CI + build workflow for 6 platforms |
+| M2 ✅ | App shell + builds | Concept layout, page rules, tool choice + tint, actions menu. 24 tests. CI + build workflow for 6 platforms |
 | M3 | Drawing | Pen (pressure), marker, 3 erasers, undo/redo, two-finger zoom/pan with live zoom %, pages keep their content, autosave |
 | M4 | Tool panels | Colour grid + custom colours + eyedropper + weight; select (lasso/part) with move, copy, delete; shapes; arrow settings; text tool and bar |
 | M5 | Geometry | Ruler you can draw along, protractor, set square, compass |
