@@ -1,0 +1,109 @@
+# Boarded App: plan (v2)
+
+> "A school board app that is made to be easy to use, light in resources and has some handy features
+> like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
+
+Status: **M1 (assets) and M2 (app shell + builds) are done.** Drawing starts at M3.
+
+## 1. What the concept asks for
+
+Two modes, the same controls in both:
+
+| | Main board | PDF mode |
+|---|---|---|
+| Surface | White pages | A PDF's pages, scrolled with two fingers |
+| Getting there | Opens on start | Actions menu → **PDF mode** → picker of all PDFs on the device → tap one |
+| Leaving | n/a | Actions menu → **PDF mode** again returns to the board |
+
+Every control in the annotated sketch, with what it does:
+
+| Control (where) | Concept says | Status |
+|---|---|---|
+| Toolbar (left) | select, hand, pen, marker, eraser, ruler, text, shapes, arrow, more | **M2**: buttons and selection; tools work from M3 on |
+| Select | "Choose from lasso select or part select" | M4 |
+| Pen | Settings: standard colours (6 × 4), custom colours (+, eyedropper), weight | M3 drawing, M4 panel |
+| Marker | Settings: 6 highlighter inks, custom colours, weight, **Smart Drawing** | M3 drawing, M4 panel, M7 Smart Drawing |
+| Chosen pen or marker | "becomes a bit bigger and gets colored the chosen color" | **M2** done |
+| Eraser | "Choose from the three eraser types": part, lasso, pixel | M3 |
+| Ruler | "contains geometric tools" | M5 |
+| Text | Settings bar: font (Inter), size (16), colour, bold, italic, underline, strikethrough | M4 |
+| Shapes | "Choose shape to add": 12 shapes + "All shapes" | M4 |
+| Arrow | Settings: thickness (100%), tip (2 styles), colour | M4 |
+| More (9 dots) | not described | **open question** |
+| Zoom (bottom left) | "Shows how much you are zoomed in or out" | **M2** shows 100%; live from M3 |
+| Undo / redo (bottom left) | "Undo or redo action" | **M2** buttons; history from M3 |
+| Page switcher (bottom right) | "If no page before does nothing; if no page after makes a new one" | **M2** done and tested |
+| Actions menu (right edge) | Handle on the right edge; first item **PDF mode** | **M2** handle and menu; PDF from M6 |
+| Gestures | "Zoom in or out with two fingers and move with two fingers" | M3 |
+| PDF picker | "Shows all PDFs on the device"; tile = thumbnail + name | M6 |
+
+## 2. Decisions and why
+
+**Flutter 3.50, one codebase for Android, iOS/iPadOS, Windows, macOS and Linux.** It is the only toolkit that
+builds natively for all six from one codebase. Its GPU renderer (Impeller) and its stylus input (pressure, tilt,
+palm rejection by pointer kind) suit a drawing app. Measured here: `flutter analyze` and `flutter test` run
+on the ARM tablet itself, and release builds run on GitHub Actions.
+
+**Light on resources.** These choices follow from that goal:
+- Vector strokes and a `CustomPainter`. Finished strokes are recorded once into a cached `Picture` per page; only
+  the stroke being drawn repaints. No per-frame work while idle, and no background services.
+- Strokes are point lists (x, y, pressure) in page coordinates. The pen width follows pressure; the marker is
+  one path at the highlighter opacity, so a stroke never darkens where it crosses itself.
+- Erasers stay vector: *part* removes whole strokes it touches, *lasso* removes what it encloses, and *pixel* cuts
+  strokes where it rubs. Undo and export stay exact, and files stay small.
+- Undo/redo is a command list per page (add, remove, change).
+- Boards are saved as JSON in the app's folder, with a debounced autosave. There is no database.
+- PDF pages render (pdfrx / PDFium) only while visible, at screen resolution. Annotations are saved next to each PDF's
+  identity (path + size + date), not inside the PDF.
+- Icons are 13 small SVGs instead of a 34 MB icon-font package. Tool art is 4 SVGs of about 1 KB each.
+- Budget to check from M3 on: universal APK under 35 MB, and drawing at the screen's refresh rate on a mid-range tablet.
+
+**Sideload only, on every platform** (no stores):
+
+| Platform | File | How to install |
+|---|---|---|
+| Android | `.apk` | Allow "install unknown apps" for your browser or file manager, open the APK. Signed with the project key, so new versions install over old ones and keep the boards. |
+| iOS / iPadOS | unsigned `.ipa` | AltStore or Sideloadly re-signs it with your Apple ID. A free Apple ID must refresh every 7 days (AltStore does it automatically). |
+| Windows | `.zip` | Unzip, run `boarded.exe`. SmartScreen: More info → Run anyway (the app is not code-signed). |
+| macOS | `.dmg` | Drag to Applications. First start: right-click → Open (not notarized). |
+| Linux | `.tar.gz` | Unpack, run `BoardedApp/boarded`. Needs GTK 3. |
+
+**"Show all PDFs on the device"** differs by platform:
+- **Android**: walk shared storage once the user grants *All files access*. That's allowed for sideloaded apps; the Play Store would refuse it.
+- **Desktop**: scan Documents, Downloads and Desktop, with folders adjustable in settings.
+- **iOS/iPadOS**: apps cannot see other apps' files. The picker shows the app's own PDF library plus an **Import** tile
+  (Files app). The app's folder is also visible in the Files app, so you can drop PDFs into it.
+
+## 3. Milestones
+
+Each milestone ends with green CI and installable builds for all six platforms.
+
+| | Milestone | Done when |
+|---|---|---|
+| M1 ✅ | Assets usable | Cut-outs have no halo, SVGs match the art (IoU ≥ 0.995), tint model reproduces the yellow marker. `tool/assets/test_assets.py` 9/9 |
+| M2 ✅ | App shell + builds | Concept layout, page rules, tool choice + tint, actions menu. 21 tests. CI + build workflow for 6 platforms |
+| M3 | Drawing | Pen (pressure), marker, 3 erasers, undo/redo, two-finger zoom/pan with live zoom %, pages keep their content, autosave |
+| M4 | Tool panels | Colour grid + custom colours + eyedropper + weight; select (lasso/part) with move, copy, delete; shapes; arrow settings; text tool and bar |
+| M5 | Geometry | Ruler you can draw along, protractor, set square, compass |
+| M6 | PDF | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery |
+| M7 | Polish → v0.2.0 | Smart Drawing (shape recognition), export PNG/PDF, page backgrounds (plain/grid/lines), app icon, settings, tested on a tablet |
+
+## 4. Choices I made where the concept is silent (easy to change)
+- The pen is chosen when the app opens, in black.
+- The page switcher shows "2 / 3" between the arrows (the sketch shows arrows only), and the previous arrow is dimmed on page 1.
+- The highlighter is drawn at 40.5% opacity: the opacity the reference panel itself uses, measured from it.
+- The zoom pill resets to 100% when tapped (from M3).
+- Release builds are pre-releases on the repository's Releases page, made when a `v*` tag is pushed.
+
+## 5. Questions for you
+1. **More (9 dots)**: what should it hold? There is calculator art in Assets, so a calculator seems intended. Sticky notes, images, timer?
+2. **Part eraser**: remove whole strokes it touches (my reading), or something else?
+3. **App icon**: should it use the pen art on the dark toolbar colour, or do you have a design?
+4. **Repository visibility**: it is private. Free private repos get 2,000 Actions minutes a month, and macOS/iOS builds count 10×,
+   so one full six-platform build costs about 200 minutes. A public repo builds for free.
+
+## 6. Risks
+- A free Apple ID means 7-day iOS installs. AltStore refreshes them; a paid developer account would remove the limit.
+- Unsigned Windows and macOS builds show a warning on first start (instructions above).
+- The Android signing key exists only on the computer that made it and in the repository secrets. Back it up: if it is lost,
+  new APKs can no longer install over old ones.

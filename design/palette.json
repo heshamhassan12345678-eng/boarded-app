@@ -1,0 +1,62 @@
+{
+  "pen": {
+    "standard": [
+      "#FFFFFF",
+      "#EDEDED",
+      "#DEDEDE",
+      "#939393",
+      "#585858",
+      "#000000",
+      "#0072C5",
+      "#01B343",
+      "#FFFF00",
+      "#FF9000",
+      "#FE0000",
+      "#792BA5",
+      "#00B3F6",
+      "#7ED236",
+      "#ECFF55",
+      "#FFBE00",
+      "#FF32B3",
+      "#E100FF",
+      "#B2EBFF",
+      "#CCFFA0",
+      "#F8FFBB",
+      "#FFE59A",
+      "#FFB6E4",
+      "#F6B3FF"
+    ],
+    "custom_defaults": [
+      "#0885DF",
+      "#9DE30F"
+    ],
+    "default": "#000000"
+  },
+  "highlighter": {
+    "standard": [
+      "#F2FD16",
+      "#9BFA51",
+      "#6AFFF0",
+      "#BE92FC",
+      "#F99FE1",
+      "#FEC474"
+    ],
+    "opacity": 0.405,
+    "default": "#F2FD16",
+    "shown_on_panel": [
+      "#767B1F",
+      "#537A37",
+      "#3F7C77",
+      "#61507C",
+      "#795571",
+      "#7B6445"
+    ],
+    "panel_background": "#222325"
+  },
+  "ui": {
+    "panel": "#1E1F22",
+    "panel_raised": "#2B2D31",
+    "accent": "#4C8DFF",
+    "board": "#FFFFFF"
+  }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 483 255" width="483" height="255">
+  <!-- Boarded App pen. tint-stripe and tint-cap take the chosen pen colour. -->
+  <path fill="#EAEAEC" d="M0 8.06H149C219.39 8.06 309.37 96.72 323.5 108.03H326.4V149.95H323.5C267.32 194.9 193.97 247.38 149 247.38H0Z"/>
+  <rect id="tint-stripe" fill="#FEFEFE" x="107.23" y="8.06" width="41.63" height="239.32"/>
+  <rect fill="#808080" x="326.18" y="108.03" width="103.5" height="41.92"/>
+  <path id="tint-cap" fill="#FEFEFE" d="M429.4 108.03H430.4C472.72 108.03 475.9 109.47 475.9 128.53V135.45C475.9 146.33 464.28 149.95 429.4 149.95Z"/>
+</svg>
