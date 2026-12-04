@@ -56,13 +56,15 @@ on the ARM tablet itself, and release builds run on GitHub Actions.
 - PDF pages render (pdfrx / PDFium) only while visible, at screen resolution. Annotations are saved next to each PDF's
   identity (path + size + date), not inside the PDF.
 - Icons are 13 small SVGs instead of a 34 MB icon-font package. Tool art is 4 SVGs of about 1 KB each.
-- Budget to check from M3 on: universal APK under 35 MB, and drawing at the screen's refresh rate on a mid-range tablet.
+- Size, measured on the first builds: one APK per processor type, since a single APK for all three is 61.5 MB (native code is
+  stored uncompressed). The arm64 APK is about 22 MB, 6 MB of it the PDF engine. iOS 9.4 MB, Linux 12.5 MB, Windows 14.8 MB (zipped).
+  Budget from M3 on: arm64 APK under 30 MB, drawing at the screen's refresh rate on a mid-range tablet.
 
 **Sideload only, on every platform** (no stores):
 
 | Platform | File | How to install |
 |---|---|---|
-| Android | `.apk` | Allow "install unknown apps" for your browser or file manager, open the APK. Signed with the project key, so new versions install over old ones and keep the boards. |
+| Android | `.apk` (one per processor; arm64 for almost all devices) | Allow "install unknown apps" for your browser or file manager, open the APK. Signed with the project key, so new versions install over old ones and keep the boards. |
 | iOS / iPadOS | unsigned `.ipa` | AltStore or Sideloadly re-signs it with your Apple ID. A free Apple ID must refresh every 7 days (AltStore does it automatically). |
 | Windows | `.zip` | Unzip, run `boarded.exe`. SmartScreen: More info → Run anyway (the app is not code-signed). |
 | macOS | `.dmg` | Drag to Applications. First start: right-click → Open (not notarized). |

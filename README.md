@@ -21,7 +21,7 @@ Each run produces:
 
 | Platform | File | Install |
 |---|---|---|
-| Android | `BoardedApp-<version>-android.apk` | Allow installing unknown apps for your file manager or browser, then open the APK |
+| Android | `BoardedApp-<version>-android-arm64-v8a.apk` (almost every phone and tablet; `armeabi-v7a` for old 32-bit devices, `x86_64` for emulators and Chromebooks) | Allow installing unknown apps for your file manager or browser, then open the APK |
 | iOS / iPadOS | `BoardedApp-<version>-ios-unsigned.ipa` | Install with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), which sign it with your Apple ID |
 | Windows | `BoardedApp-<version>-windows-x64.zip` | Unzip, run `boarded.exe`; SmartScreen: More info → Run anyway |
 | macOS | `BoardedApp-<version>-macos.dmg` | Drag to Applications; the first time, right-click the app → Open |
