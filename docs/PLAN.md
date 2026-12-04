@@ -64,7 +64,7 @@ on the ARM tablet itself, and release builds run on GitHub Actions.
 
 | Platform | File | How to install |
 |---|---|---|
-| Android | `.apk` (one per processor; arm64 for almost all devices) | Allow "install unknown apps" for your browser or file manager, open the APK. Signed with the project key, so new versions install over old ones and keep the boards. |
+| Android | `.apk` (one per processor; arm64 for almost all devices) | Allow "install unknown apps" for your browser or file manager, open the APK. Once the project signing key is in the repository secrets (README → Develop), new versions install over old ones and keep the boards; until then, uninstall the old version first. |
 | iOS / iPadOS | unsigned `.ipa` | AltStore or Sideloadly re-signs it with your Apple ID. A free Apple ID must refresh every 7 days (AltStore does it automatically). |
 | Windows | `.zip` | Unzip, run `boarded.exe`. SmartScreen: More info → Run anyway (the app is not code-signed). |
 | macOS | `.dmg` | Drag to Applications. First start: right-click → Open (not notarized). |
