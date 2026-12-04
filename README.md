@@ -14,18 +14,21 @@ A school whiteboard that is easy to use, light on resources, and comes with a ma
 
 The full plan, with the reasoning and the open questions, is in [docs/PLAN.md](docs/PLAN.md).
 
-## Install a build
+## Download
 
-Open **Actions → Build apps → Run workflow** (or push a `v*` tag, which also makes a pre-release).
-Each run produces:
+**[Latest release →](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest)** Installers for Windows (x64, ARM),
+macOS, Linux (.deb for x64 and ARM), Android (arm64, armv7, x86_64) and iOS/iPadOS. The release page says which file to pick.
+
+New releases are built by GitHub when a version tag is pushed (`git tag v0.1.1 && git push --tags`).
+**Actions → Build apps → Run workflow** builds everything without publishing. Each build produces:
 
 | Platform | File | Install |
 |---|---|---|
 | Android | `BoardedApp-<version>-android-arm64-v8a.apk` (almost every phone and tablet), `-armeabi-v7a.apk` (older 32-bit ARM devices), `-x86_64.apk` (emulators, Chromebooks) | Allow installing unknown apps for your file manager or browser, then open the APK |
 | iOS / iPadOS | `BoardedApp-<version>-ios-unsigned.ipa` | Install with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), which sign it with your Apple ID |
-| Windows | `BoardedApp-<version>-windows-x64.zip`, or `-windows-arm64.zip` for ARM PCs (Snapdragon) | Unzip, run `boarded.exe`; SmartScreen: More info → Run anyway |
-| macOS | `BoardedApp-<version>-macos.dmg` | Drag to Applications; the first time, right-click the app → Open |
-| Linux | `BoardedApp-<version>-linux-x64.tar.gz`, or `-linux-arm64.tar.gz` for ARM (Raspberry Pi 4/5 64-bit, ARM laptops) | Unpack, run `BoardedApp/boarded` (needs GTK 3) |
+| Windows | `BoardedApp-<version>-windows-x64-setup.exe` or `-arm64-setup.exe` (installer), or the `.zip` to run without installing | Run the setup; SmartScreen: More info → Run anyway. Uninstall in Settings → Apps |
+| macOS | `BoardedApp-<version>-macos.dmg` | Drag to Applications. First launch: open once, then System Settings → Privacy & Security → Open Anyway |
+| Linux | `boarded-app_<version>_amd64.deb` / `_arm64.deb` for Ubuntu, Debian, Mint, Raspberry Pi OS; `.tar.gz` (x64, arm64) for other distros | `sudo apt install ./boarded-app_…deb`, then start it from the app menu; or unpack the tar.gz and run `BoardedApp/boarded` |
 
 ## Develop
 

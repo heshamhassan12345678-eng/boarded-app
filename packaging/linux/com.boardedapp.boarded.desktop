@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Boarded App
+GenericName=Whiteboard
+Comment=A light school whiteboard with a PDF viewer
+Exec=boarded-app
+Icon=com.boardedapp.boarded
+Terminal=false
+Categories=Education;Graphics;
+Keywords=whiteboard;board;draw;pdf;school;
+StartupNotify=true
+StartupWMClass=com.boardedapp.boarded

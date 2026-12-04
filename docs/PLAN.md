@@ -67,9 +67,9 @@ on the ARM tablet itself, and release builds run on GitHub Actions.
 |---|---|---|
 | Android | `.apk` per processor: arm64-v8a (almost all devices), armeabi-v7a (older 32-bit), x86_64 | Allow "install unknown apps" for your browser or file manager, open the APK. Once the project signing key is in the repository secrets (README → Develop), new versions install over old ones and keep the boards; until then, uninstall the old version first. |
 | iOS / iPadOS | unsigned `.ipa` | AltStore or Sideloadly re-signs it with your Apple ID. A free Apple ID must refresh every 7 days (AltStore does it automatically). |
-| Windows | `.zip` for x64 or arm64 | Unzip, run `boarded.exe`. SmartScreen: More info → Run anyway (the app is not code-signed). |
-| macOS | `.dmg` | Drag to Applications. First start: right-click → Open (not notarized). |
-| Linux | `.tar.gz` for x64 or arm64 | Unpack, run `BoardedApp/boarded`. Needs GTK 3. |
+| Windows | `Setup.exe` for x64 or arm64 (Inno Setup: per-user install without admin, Start menu, uninstaller; C++ runtime included), or a portable `.zip` | Run the setup. SmartScreen: More info → Run anyway (the app is not code-signed). |
+| macOS | `.dmg` (universal: Intel + Apple silicon) | Drag to Applications. First start: open once, then System Settings → Privacy & Security → Open Anyway (not notarized). |
+| Linux | `.deb` for amd64 or arm64 (installs to /opt/boarded-app, menu entry, `boarded-app` command), or `.tar.gz` for other distros | `sudo apt install ./boarded-app_….deb`. The tar.gz: unpack, run `BoardedApp/boarded` (needs GTK 3). |
 
 **"Show all PDFs on the device"** differs by platform:
 - **Android**: walk shared storage once the user grants *All files access*. That's allowed for sideloaded apps; the Play Store would refuse it.
@@ -96,7 +96,7 @@ Each milestone ends with green CI and installable builds for all six platforms.
 - The page switcher shows "2 / 3" between the arrows (the sketch shows arrows only), and the previous arrow is dimmed on page 1.
 - The highlighter is drawn at 40.5% opacity: the opacity the reference panel itself uses, measured from it.
 - The zoom pill resets to 100% when tapped (from M3).
-- Release builds are pre-releases on the repository's Releases page, made when a `v*` tag is pushed.
+- Releases are published on the repository's Releases page when a `v*` tag is pushed, as normal releases (not pre-releases) so the "latest release" link always works.
 
 ## 5. Your answers (2026-12-04)
 - **More (9 dots)**: a few tools, including a calculator, with a plain white icon. The calculator uses the Material Symbols

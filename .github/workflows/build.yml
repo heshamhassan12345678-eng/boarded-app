@@ -73,8 +73,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: x64, runner: ubuntu-latest }
-          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { arch: x64, deb: amd64, runner: ubuntu-latest }
+          - { arch: arm64, deb: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
@@ -104,6 +104,10 @@ jobs:
           mkdir -p dist pkg
           cp -R "build/linux/${{ matrix.arch }}/release/bundle" pkg/BoardedApp
           tar -C pkg -czf "dist/BoardedApp-$VERSION-linux-${{ matrix.arch }}.tar.gz" BoardedApp
+      - name: Debian/Ubuntu package
+        run: |
+          packaging/linux/build-deb.sh "pkg/BoardedApp" "$VERSION" "${{ matrix.deb }}" "dist/boarded-app_${VERSION}_${{ matrix.deb }}.deb"
+          dpkg-deb --info "dist/boarded-app_${VERSION}_${{ matrix.deb }}.deb" | sed -n '/Package/,/Depends/p'
       - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
@@ -143,10 +147,56 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist, pkg | Out-Null
           Copy-Item -Recurse "build/windows/${{ matrix.arch }}/runner/Release" pkg/BoardedApp
+          # Flutter apps need the Microsoft C++ runtime. Ship it next to the exe so a fresh
+          # Windows starts the app without installing the Visual C++ Redistributable first.
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            $src = Join-Path $env:WINDIR "System32\$dll"
+            if (Test-Path $src) { Copy-Item $src pkg/BoardedApp/ } else { Write-Warning "$dll not found on this runner" }
+          }
+          Get-ChildItem pkg/BoardedApp -Filter *.dll | ForEach-Object { $_.Name }
           Compress-Archive -Path pkg/BoardedApp -DestinationPath "dist/BoardedApp-$env:VERSION-windows-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  windows-installers:
+    name: windows installers
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: windows-*
+          path: zips
+          merge-multiple: true
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          # Always the latest: the script needs Inno Setup 6.3+ ("x64compatible").
+          choco upgrade innosetup --no-progress -y | Out-Null
+          if (-not (Test-Path $iscc)) { throw "Inno Setup not found after install" }
+          "ISCC=$iscc" | Out-File -Append $env:GITHUB_ENV
+      - name: Build Setup.exe for x64 and arm64
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+\s]+)').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($arch in 'x64', 'arm64') {
+            $zip = "zips/BoardedApp-$version-windows-$arch.zip"
+            if (-not (Test-Path $zip)) { Write-Warning "no $arch build, skipping its installer"; continue }
+            Expand-Archive $zip -DestinationPath "unpacked/$arch"
+            & $env:ISCC /Q "/DAppVersion=$version" "/DArch=$arch" "/DSourceDir=$PWD\unpacked\$arch\BoardedApp" "/DOutputDir=$PWD\dist" packaging\windows\boarded.iss
+            if ($LASTEXITCODE -ne 0) { throw "ISCC failed for $arch" }
+          }
+          Get-ChildItem dist | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installers
           path: dist/*
           if-no-files-found: error
 
@@ -202,18 +252,25 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [android, linux, windows, macos, ios]
+    # Publishes even if a job failed or a Mac job never got a machine: re-running that job
+    # and then this one adds the missing files to the same release.
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    needs: [android, linux, windows, windows-installers, macos, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+      - run: ls -la dist
       - uses: softprops/action-gh-release@v3
         with:
+          name: Boarded App ${{ github.ref_name }} (beta)
+          body_path: packaging/release-notes.md
           files: dist/*
-          prerelease: true
+          prerelease: false
+          make_latest: true
           generate_release_notes: true
