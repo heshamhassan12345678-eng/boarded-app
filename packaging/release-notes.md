@@ -1,4 +1,4 @@
-**Early beta 0.3.2.** 73 shapes in folding groups (basic, flowchart, callouts, equations, quadrant chart, containers, connectors); shape line colour, weight, dashed or dotted lines and fill colour; arrow tips for each end; sticky note colours; every colour can be picked from the board and made see-through; a Style button changes what is selected. The hand tool is gone (move the board with two fingers or the mouse). Boards saved by 0.3.2 do not open in older versions.
+**Early beta 0.4.0: PDF mode and split screen.** Choose a PDF from the picker (every PDF on the device, with thumbnails) or open any file, and write on it with all the tools; notes are kept for each PDF. Split screen puts the board on the left or right with a PDF beside it and a divider you can drag. Android APKs are now signed with Boarded's own key: from this version on, updates install over the old app (coming from 0.3.x, uninstall it once first).
 
 ### Which file do I download?
 
@@ -16,4 +16,4 @@
 | Android emulator, Chromebook | `Boarded-android-x86_64.apk` | Same. |
 | **iPhone / iPad** | `Boarded-ios-unsigned.ipa` | Install with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io) using your Apple ID. |
 
-**Updating on Android:** uninstall the previous version first. The APKs are not yet signed with a permanent key, so Android refuses to install one over another.
+**Updating on Android:** from 0.4.0 the APKs carry Boarded's own signature, so new versions install over old ones. If you have 0.3.x or older, uninstall it once first.

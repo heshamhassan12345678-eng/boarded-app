@@ -1,0 +1,137 @@
+import 'dart:async';
+import 'dart:ui';
+
+import '../board/board_document.dart';
+import '../drawing/items.dart';
+import '../drawing/page_content.dart';
+import '../drawing/zoom_pan.dart';
+import 'pdf_layout.dart';
+import 'pdf_notes_store.dart';
+import 'pdf_pages.dart';
+import 'pdf_source.dart';
+
+/// One open PDF: its pages, and the notes written on it, saved a second after each
+/// change and when it is closed (one notes file per PDF).
+class PdfSession {
+  PdfSession._({
+    required this.path,
+    required this.id,
+    required this.source,
+    required this.content,
+    required this.viewport,
+    required this.restoredView,
+    required this._notes,
+    required this._hadNotes,
+  }) : layout = PdfLayout(source.pageSizes),
+       pages = PdfPageImages(source) {
+    content.addListener(_changed);
+  }
+
+  static Future<PdfSession> open(
+    String path, {
+    required PdfOpener opener,
+    required PdfNotesStore notes,
+  }) async {
+    final id = await pdfFingerprint(path);
+    final source = await opener(path);
+    List<BoardItem> items = const [];
+    ZoomPan? view;
+    Map<String, dynamic>? saved;
+    try {
+      saved = await notes.load(id);
+      if (saved != null && saved['format'] == format) {
+        items = [
+          for (final i in saved['items'] as List)
+            BoardItem.fromJson(Map<String, dynamic>.from(i as Map)),
+        ];
+        final v = saved['view'];
+        if (v is Map && v['scale'] is num && v['x'] is num && v['y'] is num) {
+          view = ZoomPan(
+            scale: (v['scale'] as num).toDouble(),
+            offset: Offset(
+              (v['x'] as num).toDouble(),
+              (v['y'] as num).toDouble(),
+            ),
+          );
+        }
+      }
+    } catch (_) {
+      items = const []; // unreadable notes: start clean, keep the file
+      saved = null;
+    }
+    return PdfSession._(
+      path: path,
+      id: id,
+      source: source,
+      content: PageContent(items),
+      viewport: view ?? ZoomPan(),
+      restoredView: view != null,
+      notes: notes,
+      hadNotes: saved != null,
+    );
+  }
+
+  static const String format = 'boarded-pdf-notes';
+
+  final String path;
+  final String id;
+  final PdfSource source;
+  final PdfLayout layout;
+  final PdfPageImages pages;
+  final PageContent content;
+  final ZoomPan viewport;
+
+  /// The view was saved last time (otherwise the pane fits the page width).
+  final bool restoredView;
+
+  final PdfNotesStore _notes;
+  bool _hadNotes;
+  bool _dirty = false;
+  Timer? _timer;
+
+  String get name {
+    final slash = path.replaceAll('\\', '/').lastIndexOf('/');
+    return path.substring(slash + 1);
+  }
+
+  void _changed() {
+    _dirty = true;
+    _timer?.cancel();
+    _timer = Timer(const Duration(seconds: 1), flush);
+  }
+
+  Map<String, dynamic> toJson() => {
+    'format': format,
+    'version': BoardDocument.version,
+    'name': name,
+    'items': [for (final i in content.items) i.toJson()],
+    'view': {
+      'scale': viewport.scale,
+      'x': viewport.offset.dx,
+      'y': viewport.offset.dy,
+    },
+  };
+
+  /// Saves now if anything was written (a PDF never written on gets no file).
+  Future<void> flush() async {
+    _timer?.cancel();
+    _timer = null;
+    if (!_dirty && !_hadNotes) return;
+    _dirty = false;
+    _hadNotes = true;
+    await _notes.save(id, toJson());
+  }
+
+  /// Saves (with the view, so it reopens where it was left) and lets go.
+  Future<void> close() async {
+    content.removeListener(_changed);
+    if (_hadNotes || _dirty || content.items.isNotEmpty) {
+      _dirty = true;
+      await flush();
+    }
+    pages.dispose();
+    content.dispose();
+    viewport.dispose();
+    await source.dispose();
+  }
+}

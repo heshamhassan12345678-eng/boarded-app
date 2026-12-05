@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1 (assets), M2 (app shell + builds), M3 (drawing), M4 (tools) and your pre-M5 requests are done.** Geometry tools and 3D shapes (M5) are next. Answers to the open questions are in section 5.
+Status: **M1–M4, your extra requests and M6 (PDF mode + split screen) are done.** Geometry tools and 3D shapes (M5) are next. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -90,9 +90,8 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | M4 ✅ | Tools | Pen and highlighter panels (24 + 6 colours, custom colours, eyedropper, weight); select (tap, box, lasso) with move, resize, duplicate, delete; 20 flat shapes with fill; arrows (weight, one or both ends, colour); text (Inter / Noto Sans Arabic, right-to-left, size, colour, B I U S); 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, insert image, random name picker, dice. Computers: one copy at a time, full screen, red Exit. Smoother white icons. 142 tests |
 | M4+ ✅ | Before M5 (your requests, 0.3.1–0.3.2) | Pixel eraser cuts shapes and arrows; lasso cuts out what it circles; original coloured tool art; hand tool removed; 73 shapes in 7 folding groups; shape line colour, weight, solid/dashed/dotted, fill colour; arrow tips per end (none, open, triangle, dot, diamond, bar); sticky note colours; every colour with an eyedropper and opacity; a Style button that restyles what is selected. 172 tests |
 | M5 | Geometry | Ruler you can draw along, protractor, set square, compass; 3D shapes (resizable, dashed hidden edges) |
-| M6 | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
+| M6 ✅ | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
 | M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, page backgrounds (plain/grid/lines), settings (including drawing with fingers after a stylus), tested on a tablet |
-| M8 | Independent installer | Your request (2026-12-05): an installer of our own. What it should do is still to agree (see section 5) |
 
 ## 4. Choices I made where the concept is silent (easy to change)
 - Drawing: one finger draws, two fingers zoom and move. **After a stylus is used, fingers only move the board**
@@ -154,11 +153,20 @@ Each milestone ends with green CI and installable builds for all six platforms.
   colour picked from the board (eyedropper) and have their opacity set (5–100%). Selected things change through the
   **Style** button on the selection bar. Boards are now format 3 (colours carry their opacity); older boards open
   unchanged, and older versions of the app will not open new boards.
-- **Independent installer** (2026-12-05): wanted for a next step (M8). To agree before building: one installer that
-  picks the right version for the computer, an offline installer, automatic updates, or something else.
-
-## 6. Risks
+- **Installer** (2026-12-05): no separate installer; the per-system installers stay (Windows setup, Mac dmg, Linux .deb).
+- **Android signing key** (2026-12-05): made; GitHub builds sign every APK with it, so new versions install over old ones (from 0.4.0). A backup is in your *Boarded app/signing-key* folder.
 - A free Apple ID means 7-day iOS installs. AltStore refreshes them; a paid developer account would remove the limit.
 - Unsigned Windows and macOS builds show a warning on first start (instructions above).
-- Android APKs use the debug key until a permanent signing key is made (README, Develop). Once it exists, back it up:
-  if it is lost, new APKs can no longer install over old ones.
+- The Android signing key must not be lost (backup: *Boarded app/signing-key*): without it, new APKs cannot install
+  over old ones.
+
+## 7. PDF mode as built (0.4.0)
+- Picker: recent PDFs, then every PDF found (Android: the whole device once "All files access" is allowed; computers:
+  Documents, Downloads, Desktop; iPhone/iPad: Boarded's own folder), as thumbnails with names, and *Open a PDF...*
+  (the system file dialog; on phones and tablets the file is copied into Boarded so it stays available).
+- A PDF opens fitted to the width; pages are drawn by PDFium as sharp as the zoom needs, and only a few are kept in
+  memory. Every tool works on it. Notes are saved one second after a change, per PDF (recognised by its contents, so
+  a copy of the same PDF shows the same notes), with the place you were reading.
+- Split screen: board left or right, the divider drags between 20% and 80%. Undo, zoom, keys, sticky notes and
+  pictures go to the side touched last. The actions menu also swaps sides, shows the board or the PDF alone, or
+  goes back to the picker.

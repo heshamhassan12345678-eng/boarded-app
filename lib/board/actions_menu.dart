@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
@@ -42,12 +43,30 @@ class ActionsHandle extends StatelessWidget {
   }
 }
 
-/// The actions menu sliding in from the right; the board dims behind it.
-/// First item, from the concept: PDF mode (board -> PDF picker, PDF mode -> board).
-class ActionsDrawer extends StatelessWidget {
-  const ActionsDrawer({super.key, required this.onPdfMode, this.onExit});
+/// One entry in the actions menu.
+class BoardAction {
+  const BoardAction({
+    required this.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
 
-  final VoidCallback onPdfMode;
+  final String key;
+  final String icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+}
+
+/// The actions menu sliding in from the right; the board dims behind it.
+/// From the concept: PDF mode first (board -> PDF picker, PDF mode -> board);
+/// then split screen, and what fits the mode the app is in.
+class ActionsDrawer extends StatelessWidget {
+  const ActionsDrawer({super.key, required this.actions, this.onExit});
+
+  final List<BoardAction> actions;
 
   /// The red Exit button (computers only).
   final VoidCallback? onExit;
@@ -69,13 +88,14 @@ class ActionsDrawer extends StatelessWidget {
               style: TextStyle(color: BoardedColors.onPanelMuted, fontSize: 13),
             ),
           ),
-          _ActionTile(
-            key: const ValueKey('action-pdf-mode'),
-            icon: 'pdf',
-            title: 'PDF mode',
-            subtitle: 'Open a PDF and write on it',
-            onTap: onPdfMode,
-          ),
+          for (final a in actions)
+            _ActionTile(
+              key: ValueKey(a.key),
+              icon: a.icon,
+              title: a.title,
+              subtitle: a.subtitle,
+              onTap: a.onTap,
+            ),
           if (onExit != null) ...[
             const SizedBox(height: 24),
             Padding(
@@ -123,5 +143,54 @@ class _ActionTile extends StatelessWidget {
       style: const TextStyle(color: BoardedColors.onPanelMuted, fontSize: 13),
     ),
     onTap: onTap,
+  );
+}
+
+/// The bar between the board and the PDF in split screen: drag it to change
+/// how much room each side gets. It follows the finger from the first touch.
+class SplitDivider extends StatefulWidget {
+  const SplitDivider({super.key, required this.width, required this.onDrag});
+
+  final double width;
+  final ValueChanged<double> onDrag;
+
+  @override
+  State<SplitDivider> createState() => _SplitDividerState();
+}
+
+class _SplitDividerState extends State<SplitDivider> {
+  double? _lastX;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    key: const ValueKey('split-divider'),
+    label: 'Drag to resize',
+    child: MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: (d) => _lastX = d.globalPosition.dx,
+        onHorizontalDragUpdate: (d) {
+          final x = d.globalPosition.dx;
+          widget.onDrag(x - (_lastX ?? x - d.delta.dx));
+          _lastX = x;
+        },
+        onHorizontalDragEnd: (_) => _lastX = null,
+        child: Container(
+          width: widget.width,
+          color: const Color(0xFFDADCE0),
+          alignment: Alignment.center,
+          child: Container(
+            width: 4,
+            height: 56,
+            decoration: BoxDecoration(
+              color: BoardedColors.handle,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }

@@ -8,6 +8,10 @@ import 'dart:math' as math;
 
 import 'package:boarded/app.dart';
 import 'package:boarded/drawing/items.dart';
+import 'package:boarded/pdf/pdf_library.dart';
+import 'package:boarded/pdf/pdf_notes_store.dart';
+import 'package:boarded/pdf/pdf_source.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/storage/settings_store.dart';
 import 'package:boarded/tools/tool.dart';
@@ -52,10 +56,16 @@ Future<void> _loadRoboto() async {
   }
 }
 
+Future<PdfSource> _realPdf(String path) async {
+  await pdfrxInitialize();
+  return pdfSourceOf(await PdfDocument.openFile(path));
+}
+
 Future<void> _show(
   WidgetTester tester,
   Size size, {
   SettingsStore? settings,
+  PdfLibrary? pdfLibrary,
 }) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2.0;
@@ -65,6 +75,9 @@ Future<void> _show(
     BoardedApp(
       store: MemoryBoardStore(),
       settings: settings ?? MemorySettingsStore(),
+      pdfLibrary: pdfLibrary,
+      pdfOpener: _realPdf,
+      pdfNotes: MemoryPdfNotesStore(),
     ),
   );
   // Let flutter_svg finish loading the pictures (real async work).
@@ -525,6 +538,75 @@ void main() {
       await expectLater(
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/board-cuts.png'),
+      );
+    }),
+    skip: !_enabled,
+  );
+
+  Future<void> settleIO(WidgetTester tester) async {
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)),
+      );
+      await tester.pump();
+    }
+  }
+
+  Future<void> openActions(WidgetTester tester, String key) async {
+    await tester.tap(find.byKey(const ValueKey('actions-handle')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey(key)));
+    await tester.pumpAndSettle();
+  }
+
+  final worksheet = File('test/pdf/data/worksheet.pdf').absolute.path;
+  final fractions = File('test/pdf/data/fractions.pdf').absolute.path;
+
+  testWidgets(
+    'PDF picker: the PDFs on the device with their first page',
+    (tester) => _withShadows(() async {
+      await _show(
+        tester,
+        const Size(1280, 800),
+        pdfLibrary: MemoryPdfLibrary(onDevice: [worksheet, fractions]),
+      );
+      await openActions(tester, 'action-pdf-mode');
+      await settleIO(tester);
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/pdf-picker.png'),
+      );
+    }),
+    skip: !_enabled,
+  );
+
+  testWidgets(
+    'split screen: the board on the left, a worksheet with notes on the right',
+    (tester) => _withShadows(() async {
+      await _show(
+        tester,
+        const Size(1280, 800),
+        pdfLibrary: MemoryPdfLibrary(onDevice: [worksheet]),
+      );
+      // On the board: a fraction worked out with the pen.
+      await _line(tester, [const Offset(140, 160), const Offset(200, 160)]);
+      await _line(tester, [const Offset(170, 120), const Offset(170, 140)]);
+      await _line(tester, _wave(const Offset(120, 260), 420, 20, 40));
+      await openActions(tester, 'action-split-left');
+      await settleIO(tester);
+      await tester.tap(find.byKey(const ValueKey('pdf-tile-0')));
+      await settleIO(tester);
+      // On the PDF: highlight question 1 and write an answer.
+      await tester.tap(find.byKey(const ValueKey('tool-marker')));
+      await tester.pump();
+      await _line(tester, [const Offset(690, 150), const Offset(860, 150)]);
+      await tester.tap(find.byKey(const ValueKey('tool-pen')));
+      await tester.pump();
+      await _line(tester, _wave(const Offset(920, 150), 120, 8, 30, turns: 3));
+      await settleIO(tester);
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/split-screen.png'),
       );
     }),
     skip: !_enabled,

@@ -16,6 +16,14 @@ import '../more/floating_window.dart';
 import '../more/insert_image.dart';
 import '../more/name_picker_window.dart';
 import '../more/timer_window.dart';
+import '../drawing/page_content.dart';
+import '../drawing/zoom_pan.dart';
+import '../pdf/pdf_library.dart';
+import '../pdf/pdf_notes_store.dart';
+import '../pdf/pdf_pane.dart';
+import '../pdf/pdf_picker.dart';
+import '../pdf/pdf_session.dart';
+import '../pdf/pdf_source.dart';
 import '../storage/settings_store.dart';
 import '../drawing/selection.dart';
 import '../storage/board_store.dart';
@@ -43,6 +51,9 @@ class BoardScreen extends StatefulWidget {
     this.settings,
     this.images,
     this.pickImage,
+    this.pdfLibrary,
+    this.pdfOpener,
+    this.pdfNotes,
   });
 
   /// Where the board is loaded from and autosaved to.
@@ -60,9 +71,17 @@ class BoardScreen extends StatefulWidget {
   /// Asks the user for a picture; the gallery or a file dialog by default.
   final Future<PickedImage?> Function()? pickImage;
 
+  /// PDF mode: where PDFs are found, how they are opened, where notes on them go.
+  final PdfLibrary? pdfLibrary;
+  final PdfOpener? pdfOpener;
+  final PdfNotesStore? pdfNotes;
+
   @override
   State<BoardScreen> createState() => _BoardScreenState();
 }
+
+/// The board alone, a PDF alone, or both side by side.
+enum _Mode { board, pdf, split }
 
 class _BoardScreenState extends State<BoardScreen> {
   final _scaffold = GlobalKey<ScaffoldState>();
@@ -84,7 +103,153 @@ class _BoardScreenState extends State<BoardScreen> {
 
   /// Open floating windows (calculator, timer...) and where they are; the last is on top.
   final Map<MoreTool, Offset> _windows = {};
-  Size _boardSize = Size.zero;
+  Size _screenSize = Size.zero;
+
+  // --- PDF mode and split screen ---------------------------------------------
+
+  _Mode _mode = _Mode.board;
+
+  /// Split screen: the board's side, and the share of the width it takes.
+  bool _boardLeft = true;
+  double _split = 0.5;
+
+  /// The open PDF (null: the picker shows).
+  PdfSession? _pdf;
+  final _pdfSelection = Selection();
+  final _pdfEdits = EditRequests();
+
+  /// The PDF side was touched last: undo, zoom, keys and new notes go there.
+  bool _pdfActive = false;
+  Rect _boardRect = Rect.zero, _pdfRect = Rect.zero;
+
+  late final PdfLibrary _pdfLibrary =
+      widget.pdfLibrary ?? DevicePdfLibrary(_settings);
+  late final PdfNotesStore _pdfNotes = widget.pdfNotes ?? FilePdfNotesStore();
+  PdfOpener get _pdfOpener => widget.pdfOpener ?? openPdfFile;
+
+  bool get _onPdf => _pdfActive && _pdf != null && _mode != _Mode.board;
+  PageContent get _content =>
+      _onPdf ? _pdf!.content : _document.currentPage.content;
+  ZoomPan get _viewport =>
+      _onPdf ? _pdf!.viewport : _document.currentPage.viewport;
+  Selection get _activeSelection => _onPdf ? _pdfSelection : _selection;
+  EditRequests get _activeEdits => _onPdf ? _pdfEdits : _edits;
+
+  /// The side that was touched last, in screen coordinates.
+  Rect get _activeRect => _onPdf ? _pdfRect : _boardRect;
+
+  void _touched({required bool pdf}) {
+    _closePanels();
+    if (_pdfActive != pdf) setState(() => _pdfActive = pdf);
+  }
+
+  Future<void> _openPdf(String path) async {
+    try {
+      final session = await PdfSession.open(
+        path,
+        opener: _pdfOpener,
+        notes: _pdfNotes,
+      );
+      await _pdfLibrary.remember(path);
+      if (!mounted) {
+        await session.close();
+        return;
+      }
+      if (!session.restoredView) PdfPane.fitWidth(session, _pdfRect.width);
+      final old = _pdf;
+      setState(() {
+        _pdf = session;
+        _pdfActive = true;
+      });
+      await old?.close();
+    } catch (e) {
+      debugPrint('Boarded: could not open the PDF ($e).');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('That PDF could not be opened.')),
+        );
+    }
+  }
+
+  /// Saves the notes and goes back to the picker.
+  Future<void> _closePdf() async {
+    final old = _pdf;
+    if (old == null) return;
+    setState(() {
+      _pdf = null;
+      _pdfActive = false;
+    });
+    await old.close();
+  }
+
+  void _setMode(_Mode mode, {bool? boardLeft}) {
+    _scaffold.currentState?.closeEndDrawer();
+    if (mode == _Mode.board) _closePdf();
+    setState(() {
+      _mode = mode;
+      if (boardLeft != null) _boardLeft = boardLeft;
+      _pdfActive = mode == _Mode.pdf;
+    });
+  }
+
+  List<BoardAction> get _actions {
+    final splitLeft = BoardAction(
+      key: 'action-split-left',
+      icon: 'split',
+      title: 'Split screen: board on the left',
+      subtitle: 'A PDF on the right',
+      onTap: () => _setMode(_Mode.split, boardLeft: true),
+    );
+    final splitRight = BoardAction(
+      key: 'action-split-right',
+      icon: 'split',
+      title: 'Split screen: board on the right',
+      subtitle: 'A PDF on the left',
+      onTap: () => _setMode(_Mode.split, boardLeft: false),
+    );
+    final board = BoardAction(
+      key: 'action-board',
+      icon: 'board',
+      title: _mode == _Mode.split ? 'Board only' : 'Back to the board',
+      subtitle: 'The PDF notes are kept',
+      onTap: () => _setMode(_Mode.board),
+    );
+    final pdfMode = BoardAction(
+      key: 'action-pdf-mode',
+      icon: 'pdf',
+      title: _mode == _Mode.split ? 'PDF only' : 'PDF mode',
+      subtitle: 'Open a PDF and write on it',
+      onTap: () => _setMode(_Mode.pdf),
+    );
+    final other = BoardAction(
+      key: 'action-pdf-other',
+      icon: 'folder',
+      title: 'Another PDF',
+      subtitle: 'Back to the PDF picker',
+      onTap: () {
+        _scaffold.currentState?.closeEndDrawer();
+        _closePdf();
+      },
+    );
+    return switch (_mode) {
+      _Mode.board => [pdfMode, splitLeft, splitRight],
+      _Mode.pdf => [board, splitLeft, splitRight, if (_pdf != null) other],
+      _Mode.split => [
+        board,
+        pdfMode,
+        BoardAction(
+          key: 'action-split-swap',
+          icon: 'swap',
+          title: 'Swap sides',
+          subtitle: 'Board and PDF change places',
+          onTap: () => _setMode(_Mode.split, boardLeft: !_boardLeft),
+        ),
+        if (_pdf != null) other,
+      ],
+    };
+  }
 
   static Future<Directory> _imagesFolder() async => Directory(
     '${(await getApplicationSupportDirectory()).path}/boards/images',
@@ -100,6 +265,7 @@ class _BoardScreenState extends State<BoardScreen> {
       onDetach: _flush,
       onExitRequested: () async {
         await _autosave?.flush();
+        await _pdf?.flush();
         return AppExitResponse.exit;
       },
     );
@@ -123,7 +289,10 @@ class _BoardScreenState extends State<BoardScreen> {
     _eyedropperHint = waiting;
   }
 
-  void _flush() => _autosave?.flush();
+  void _flush() {
+    _autosave?.flush();
+    _pdf?.flush();
+  }
 
   Future<void> _load() async {
     BoardDocument? loaded;
@@ -179,6 +348,9 @@ class _BoardScreenState extends State<BoardScreen> {
     _tools.dispose();
     _selection.dispose();
     _edits.dispose();
+    _pdf?.close();
+    _pdfSelection.dispose();
+    _pdfEdits.dispose();
     if (widget.images == null) _images.dispose();
     super.dispose();
   }
@@ -197,6 +369,7 @@ class _BoardScreenState extends State<BoardScreen> {
   /// Exit (computers): save, then quit.
   Future<void> _exit() async {
     await _autosave?.flush();
+    await _pdf?.flush();
     final exit = widget.exitApp;
     if (exit != null) {
       await exit();
@@ -229,8 +402,8 @@ class _BoardScreenState extends State<BoardScreen> {
     if (at == null) return;
     setState(
       () => _windows[tool] = Offset(
-        (at.dx + delta.dx).clamp(-200, math.max(0, _boardSize.width - 100)),
-        (at.dy + delta.dy).clamp(0, math.max(0, _boardSize.height - 56)),
+        (at.dx + delta.dx).clamp(-200, math.max(0, _screenSize.width - 100)),
+        (at.dy + delta.dy).clamp(0, math.max(0, _screenSize.height - 56)),
       ),
     );
   }
@@ -251,25 +424,26 @@ class _BoardScreenState extends State<BoardScreen> {
 
   /// A sticky note in the middle of what is on screen, ready to type in.
   void _addNote() {
-    final page = _document.currentPage;
-    final side = 220 / page.viewport.scale;
+    final content = _content, view = _viewport;
+    final side = 220 / view.scale;
     final note = NoteItem(
       rect: Rect.fromCenter(
-        center: page.viewport.toPage(_boardSize.center(Offset.zero)),
+        center: view.toPage(_activeRect.size.center(Offset.zero)),
         width: side,
         height: side,
       ),
       text: '',
       color: _tools.noteColor,
     );
-    page.content.add(note);
-    _edits.edit(note);
+    content.add(note);
+    _activeEdits.edit(note);
   }
 
   /// A picture from the gallery or a file, in the middle of the screen and
   /// selected, so it can be moved and resized straight away.
   Future<void> _insertImage() async {
-    final page = _document.currentPage;
+    final content = _content, view = _viewport, selection = _activeSelection;
+    final area = _activeRect.size;
     try {
       final picked = await (widget.pickImage ?? pickImageFromDevice)();
       if (picked == null || !mounted) return;
@@ -277,24 +451,23 @@ class _BoardScreenState extends State<BoardScreen> {
       final size = await ImageLibrary.sizeOf(image.bytes);
       final id = await _images.add(image.bytes, image.type);
       if (!mounted || size.isEmpty) return;
-      final view = page.viewport;
       final longest = math.max(size.width, size.height);
-      final fit = math.min(_boardSize.width, _boardSize.height) * 0.6;
+      final fit = math.min(area.width, area.height) * 0.6;
       // Big pictures fit 60% of the screen; small ones show at least 160 px.
       final shown =
           (longest > fit ? fit : math.max(longest, 160.0)) / view.scale;
       final k = shown / longest;
       final item = ImageItem(
         rect: Rect.fromCenter(
-          center: view.toPage(_boardSize.center(Offset.zero)),
+          center: view.toPage(area.center(Offset.zero)),
           width: size.width * k,
           height: size.height * k,
         ),
         imageId: id,
       );
-      page.content.add(item);
+      content.add(item);
       _tools.choose(Tool.select);
-      _selection.set([item]);
+      selection.set([item]);
     } catch (e) {
       debugPrint('Boarded: could not insert the picture ($e).');
       if (!mounted) return;
@@ -346,14 +519,7 @@ class _BoardScreenState extends State<BoardScreen> {
     _ => null,
   };
 
-  void _openPdfMode() {
-    Navigator.of(context).pop(); // close the actions menu
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('PDF mode arrives in the next beta.')),
-    );
-  }
-
-  void _undo() => _document.currentPage.content.undo();
+  void _undo() => _content.undo();
 
   /// Board shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, Delete or
   /// Backspace delete the selection, Ctrl/Cmd+D duplicate it. While a text box has
@@ -388,13 +554,12 @@ class _BoardScreenState extends State<BoardScreen> {
     return KeyEventResult.handled;
   }
 
-  void _deleteSelection() =>
-      _selection.deleteFrom(_document.currentPage.content);
-  void _duplicateSelection() => _selection.duplicateIn(
-    _document.currentPage.content,
-    const Offset(24, 24) / _document.currentPage.viewport.scale,
+  void _deleteSelection() => _activeSelection.deleteFrom(_content);
+  void _duplicateSelection() => _activeSelection.duplicateIn(
+    _content,
+    const Offset(24, 24) / _viewport.scale,
   );
-  void _redo() => _document.currentPage.content.redo();
+  void _redo() => _content.redo();
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +567,7 @@ class _BoardScreenState extends State<BoardScreen> {
       key: _scaffold,
       backgroundColor: BoardedColors.board,
       endDrawer: ActionsDrawer(
-        onPdfMode: _openPdfMode,
+        actions: _actions,
         onExit: isDesktop ? _exit : null,
       ),
       // The right edge is for drawing; the grey handle opens the menu.
@@ -422,26 +587,95 @@ class _BoardScreenState extends State<BoardScreen> {
     );
   }
 
-  Widget _board(Size size) {
-    _boardSize = size;
+  Widget _boardPane() {
     final page = _document.currentPage;
+    return IgnorePointer(
+      ignoring: !_loaded,
+      child: DrawingSurface(
+        key: ObjectKey(page),
+        content: page.content,
+        viewport: page.viewport,
+        tools: _tools,
+        onTouched: () => _touched(pdf: false),
+        selection: _selection,
+        images: _images,
+        edits: _edits,
+      ),
+    );
+  }
+
+  Widget _pdfSide() {
+    final session = _pdf;
+    if (session == null) {
+      return PdfPicker(
+        library: _pdfLibrary,
+        opener: _pdfOpener,
+        onOpen: _openPdf,
+        onClose: _mode == _Mode.pdf ? () => _setMode(_Mode.board) : null,
+      );
+    }
+    return PdfPane(
+      session: session,
+      tools: _tools,
+      selection: _pdfSelection,
+      edits: _pdfEdits,
+      images: _images,
+      onTouched: () => _touched(pdf: true),
+    );
+  }
+
+  /// The board, the PDF, or both with a divider between them.
+  Widget _panes(Size size) {
+    final full = Offset.zero & size;
+    switch (_mode) {
+      case _Mode.board:
+        _boardRect = full;
+        return _boardPane();
+      case _Mode.pdf:
+        _pdfRect = full;
+        return _pdfSide();
+      case _Mode.split:
+        const divider = 14.0;
+        final room = math.max(1.0, size.width - divider);
+        final leftWidth = (room * _split).roundToDouble();
+        final left = Rect.fromLTWH(0, 0, leftWidth, size.height);
+        final right = Rect.fromLTRB(
+          leftWidth + divider,
+          0,
+          size.width,
+          size.height,
+        );
+        _boardRect = _boardLeft ? left : right;
+        _pdfRect = _boardLeft ? right : left;
+        return Row(
+          children: [
+            SizedBox(
+              width: left.width,
+              child: _boardLeft ? _boardPane() : _pdfSide(),
+            ),
+            SplitDivider(
+              width: divider,
+              // From the latest split: several moves can come before a rebuild.
+              onDrag: (dx) =>
+                  setState(() => _split = (_split + dx / room).clamp(0.2, 0.8)),
+            ),
+            SizedBox(
+              width: right.width,
+              child: _boardLeft ? _pdfSide() : _boardPane(),
+            ),
+          ],
+        );
+    }
+  }
+
+  Widget _board(Size size) {
+    _screenSize = size;
+    final panes = _panes(size);
+    final content = _content, view = _viewport;
+    final boardShown = _mode != _Mode.pdf;
     return Stack(
       children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            ignoring: !_loaded,
-            child: DrawingSurface(
-              key: ObjectKey(page),
-              content: page.content,
-              viewport: page.viewport,
-              tools: _tools,
-              onTouched: _closePanels,
-              selection: _selection,
-              images: _images,
-              edits: _edits,
-            ),
-          ),
-        ),
+        Positioned.fill(child: panes),
         Positioned(
           left: 12,
           top: 12,
@@ -456,29 +690,31 @@ class _BoardScreenState extends State<BoardScreen> {
           child: Row(
             children: [
               ListenableBuilder(
-                listenable: page.viewport,
+                listenable: view,
                 builder: (context, _) => ZoomPill(
-                  zoom: page.viewport.scale,
-                  onReset: () =>
-                      page.viewport.resetZoom(size.center(Offset.zero)),
+                  zoom: view.scale,
+                  onReset: () => _onPdf
+                      ? PdfPane.fitWidth(_pdf!, _pdfRect.width)
+                      : view.resetZoom(_boardRect.size.center(Offset.zero)),
                 ),
               ),
               const SizedBox(width: 10),
               ListenableBuilder(
-                listenable: page.content,
+                listenable: content,
                 builder: (context, _) => UndoRedoPill(
-                  onUndo: page.content.canUndo ? page.content.undo : null,
-                  onRedo: page.content.canRedo ? page.content.redo : null,
+                  onUndo: content.canUndo ? content.undo : null,
+                  onRedo: content.canRedo ? content.redo : null,
                 ),
               ),
             ],
           ),
         ),
-        Positioned(
-          right: 12,
-          bottom: 12,
-          child: PageSwitcher(document: _document),
-        ),
+        if (boardShown)
+          Positioned(
+            right: size.width - _boardRect.right + 12,
+            bottom: 12,
+            child: PageSwitcher(document: _document),
+          ),
         Positioned(
           right: 0,
           top: 0,

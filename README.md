@@ -1,7 +1,7 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.3.2).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.4.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -10,7 +10,8 @@ A school whiteboard that is easy to use, light on resources, and comes with a ma
 | | |
 |---|---|
 | Done | **Drawing:** pen (follows stylus pressure), highlighter, the three erasers (part, lasso, pixel), undo/redo, two-finger zoom and move, pages that keep their drawings, autosave. **Tools:** colours, custom colours and an eyedropper, weight, select (move, resize, duplicate, delete), 20 shapes, arrows, text (English, Arabic and more), and the 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, pictures, random name picker, dice. **Computers:** full screen, one copy at a time, red Exit button |
-| Next | Geometry tools (ruler, protractor, set square, compass) and 3D shapes, then PDF mode with split screen |
+| Also done | **PDF mode and split screen:** a picker with every PDF on the device (thumbnail and name), notes on PDFs with the same tools (kept per PDF), split screen with the board on either side and a draggable divider |
+| Next | Geometry tools (ruler, protractor, set square, compass) and 3D shapes |
 
 The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/PLAN.md).
 
@@ -37,6 +38,10 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
   To change something already drawn, select it and tap the palette button on its bar.
 - **3-dot menu:** calculator, timer, stopwatch, sticky note, insert image, random name, dice. The tools open as small
   windows: drag them by the title bar, close them with ×.
+- **PDFs:** open the actions menu (grey bar on the right) and choose *PDF mode*, or *Split screen* to keep the board
+  beside the PDF (drag the bar in the middle to resize). Pick a PDF from the grid or *Open a PDF...*; write on it
+  with any tool, and scroll with two fingers or the mouse wheel. Notes are kept for each PDF. On Android, *Allow*
+  lets Boarded list every PDF on the device.
 - **Computers:** Boarded fills the screen and opens only once. Close it with the red **Exit** button in the 3-dot
   menu (or at the bottom of the actions menu).
 - **Undo / redo:** the pills, or Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac).
@@ -60,7 +65,7 @@ Pick your device; each link downloads the newest version.
 | **iPhone / iPad** | [IPA (unsigned)](https://github.com/heshamhassan12345678-eng/boarded-app/releases/latest/download/Boarded-ios-unsigned.ipa) | Install with [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io), which sign it with your Apple ID. |
 
 All versions and release notes: [Releases](https://github.com/heshamhassan12345678-eng/boarded-app/releases).
-Android updates: uninstall the old version first, until the APKs have a permanent signing key (see Develop).
+Android updates: from 0.4.0 the APKs are signed with Boarded's own key, so new versions install over old ones and keep your boards. (Coming from 0.3.x or older: uninstall that version once first.)
 Many Antiviruses tested may flag this app like Norton but don't worry the app is completely safe.
 
 ### How releases are made
@@ -74,7 +79,7 @@ Needs Flutter 3.50.1 (Dart 3.14).
 
 ```sh
 flutter pub get
-flutter test                      # 172 tests
+flutter test                      # 182 tests
 flutter analyze
 dart format lib test
 flutter run                       # on a connected device or this desktop

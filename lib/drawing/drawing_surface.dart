@@ -44,6 +44,7 @@ class DrawingSurface extends StatefulWidget {
     this.onTouched,
     this.selection,
     this.edits,
+    this.background,
   });
 
   final PageContent content;
@@ -61,6 +62,9 @@ class DrawingSurface extends StatefulWidget {
 
   /// Requests to start typing in an item on this page (a new sticky note).
   final EditRequests? edits;
+
+  /// Drawn under everything, with the same zoom and scroll (a PDF's pages).
+  final SurfaceBackground? background;
 
   /// Eraser sizes on screen, whatever the zoom.
   static const double partEraserRadius = 10;
@@ -806,6 +810,16 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       child: Stack(
         fit: StackFit.expand,
         children: [
+          if (widget.background case final background?)
+            RepaintBoundary(
+              child: CustomPaint(
+                painter: _BackgroundPainter(
+                  background,
+                  _view,
+                  MediaQuery.devicePixelRatioOf(context),
+                ),
+              ),
+            ),
           RepaintBoundary(
             child: CustomPaint(
               painter: _InkPainter(widget.content, _view, _ink, widget.images),
@@ -1240,6 +1254,40 @@ class _InkCache {
   }
 
   void dispose() => _picture?.dispose();
+}
+
+/// Something drawn under a surface's ink, in page coordinates (a PDF's pages).
+abstract class SurfaceBackground implements Listenable {
+  /// Paints what lies in [visible] (page coordinates); [pixelsPerUnit] says how
+  /// sharp it must be.
+  void paint(Canvas canvas, Rect visible, double pixelsPerUnit);
+}
+
+class _BackgroundPainter extends CustomPainter {
+  _BackgroundPainter(this.background, this.view, this.dpr)
+    : super(repaint: Listenable.merge([background, view]));
+
+  final SurfaceBackground background;
+  final ZoomPan view;
+  final double dpr;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final visible = Rect.fromPoints(
+      view.toPage(Offset.zero),
+      view.toPage(Offset(size.width, size.height)),
+    );
+    canvas
+      ..save()
+      ..translate(view.offset.dx, view.offset.dy)
+      ..scale(view.scale);
+    background.paint(canvas, visible, view.scale * dpr);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_BackgroundPainter old) =>
+      old.background != background || old.view != view || old.dpr != dpr;
 }
 
 class _InkPainter extends CustomPainter {
