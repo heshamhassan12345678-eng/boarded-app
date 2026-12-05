@@ -13,6 +13,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     CreateAndAttachConsole();
   }
 
+  // Boarded runs once: a second start brings the open window forward and quits.
+  // The mutex lives as long as this process (Windows frees it on exit).
+  ::CreateMutexW(nullptr, TRUE, L"Local\\BoardedApp.SingleInstance");
+  if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+    HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Boarded");
+    if (existing != nullptr) {
+      if (::IsIconic(existing)) ::ShowWindow(existing, SW_RESTORE);
+      ::SetForegroundWindow(existing);
+    }
+    return EXIT_SUCCESS;
+  }
+
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -31,6 +43,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
+
+  // Fill the whole screen (no title bar or borders); the app has its own Exit button.
+  HWND hwnd = window.GetHandle();
+  MONITORINFO monitor = {};
+  monitor.cbSize = sizeof(MONITORINFO);
+  ::GetMonitorInfoW(::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor);
+  const RECT& screen = monitor.rcMonitor;
+  // Keep WS_VISIBLE as it is: the runner shows the window after Flutter's first frame.
+  const LONG_PTR visible = ::GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_VISIBLE;
+  ::SetWindowLongPtrW(hwnd, GWL_STYLE, WS_POPUP | visible);
+  ::SetWindowPos(hwnd, HWND_TOP, screen.left, screen.top, screen.right - screen.left,
+                 screen.bottom - screen.top, SWP_FRAMECHANGED);
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {

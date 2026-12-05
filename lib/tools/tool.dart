@@ -31,7 +31,8 @@ enum Tool {
     Tool.marker ||
     Tool.eraser ||
     Tool.shapes ||
-    Tool.arrow => true,
+    Tool.arrow ||
+    Tool.more => true,
     _ => false,
   };
 }

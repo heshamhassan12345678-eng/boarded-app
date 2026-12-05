@@ -11,5 +11,12 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     super.awakeFromNib()
+
+    // Fill the whole screen; the app has its own Exit button.
+    self.collectionBehavior.insert(.fullScreenPrimary)
+    DispatchQueue.main.async { [weak self] in
+      guard let window = self, !window.styleMask.contains(.fullScreen) else { return }
+      window.toggleFullScreen(nil)
+    }
   }
 }

@@ -11,6 +11,13 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// A unique application (Boarded runs once). G_APPLICATION_DEFAULT_FLAGS is new in GLib 2.74.
+#if GLIB_CHECK_VERSION(2, 74, 0)
+#define BOARDED_APPLICATION_FLAGS G_APPLICATION_DEFAULT_FLAGS
+#else
+#define BOARDED_APPLICATION_FLAGS G_APPLICATION_FLAGS_NONE
+#endif
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -19,6 +26,14 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+
+  // Boarded runs once: starting it again lands here in the first copy, which
+  // brings its window forward instead of opening a second one.
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (windows != nullptr) {
+    gtk_window_present_with_time(GTK_WINDOW(windows->data), GDK_CURRENT_TIME);
+    return;
+  }
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
@@ -34,6 +49,8 @@ static void my_application_activate(GApplication* application) {
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
   gtk_window_set_title(window, "Boarded");
+  // Fill the whole screen; the app has its own Exit button.
+  gtk_window_fullscreen(window);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -125,5 +142,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     BOARDED_APPLICATION_FLAGS, nullptr));
 }

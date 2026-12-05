@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import '../tools/panels/more_panel.dart';
 import '../widgets/controls.dart';
 
 /// The grey bar on the right edge of the board (concept: "Actions menu").
@@ -44,9 +45,12 @@ class ActionsHandle extends StatelessWidget {
 /// The actions menu sliding in from the right; the board dims behind it.
 /// First item, from the concept: PDF mode (board -> PDF picker, PDF mode -> board).
 class ActionsDrawer extends StatelessWidget {
-  const ActionsDrawer({super.key, required this.onPdfMode});
+  const ActionsDrawer({super.key, required this.onPdfMode, this.onExit});
 
   final VoidCallback onPdfMode;
+
+  /// The red Exit button (computers only).
+  final VoidCallback? onExit;
 
   @override
   Widget build(BuildContext context) => Drawer(
@@ -72,6 +76,16 @@ class ActionsDrawer extends StatelessWidget {
             subtitle: 'Open a PDF and write on it',
             onTap: onPdfMode,
           ),
+          if (onExit != null) ...[
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: ExitButton(
+                key: const ValueKey('action-exit'),
+                onExit: onExit!,
+              ),
+            ),
+          ],
         ],
       ),
     ),

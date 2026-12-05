@@ -1,4 +1,4 @@
-import 'dart:ui' show AppExitResponse;
+import 'dart:ui' show AppExitResponse, AppExitType;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +11,9 @@ import '../tools/eraser_panel.dart';
 import '../tools/panels/ink_panel.dart';
 import '../tools/panels/shape_panels.dart';
 import '../tools/panels/text_panel.dart';
+import '../tools/panels/more_panel.dart';
+import '../tools/more_tools.dart';
+import '../platform.dart';
 import '../tools/tool.dart';
 import '../tools/toolbar.dart';
 import '../widgets/controls.dart';
@@ -20,10 +23,13 @@ import 'page_switcher.dart';
 
 /// The main board (concept: "First: Main Board").
 class BoardScreen extends StatefulWidget {
-  const BoardScreen({super.key, required this.store});
+  const BoardScreen({super.key, required this.store, this.exitApp});
 
   /// Where the board is loaded from and autosaved to.
   final BoardStore store;
+
+  /// Closes the app on computers; by default asks the system to quit.
+  final Future<void> Function()? exitApp;
 
   @override
   State<BoardScreen> createState() => _BoardScreenState();
@@ -127,7 +133,30 @@ class _BoardScreenState extends State<BoardScreen> {
     Tool.shapes,
   };
 
+  /// Exit (computers): save, then quit.
+  Future<void> _exit() async {
+    await _autosave?.flush();
+    final exit = widget.exitApp;
+    if (exit != null) {
+      await exit();
+    } else {
+      await ServicesBinding.instance.exitApplication(AppExitType.required);
+    }
+  }
+
+  void _openMoreTool(MoreTool tool) {
+    _closePanels();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('${tool.label} is on its way.')));
+  }
+
   void _toolTapped(Tool tool) {
+    if (tool == Tool.more) {
+      // A menu, not a drawing tool: the chosen tool stays.
+      setState(() => _panel = _panel == Tool.more ? null : Tool.more);
+      return;
+    }
     if (_tools.tool == tool && _panelTools.contains(tool)) {
       setState(() => _panel = _panel == tool ? null : tool);
       return;
@@ -168,6 +197,10 @@ class _BoardScreenState extends State<BoardScreen> {
     Tool.shapes => ShapePanel(tools: _tools, onChosen: _closePanels),
     Tool.arrow => ArrowPanel(tools: _tools),
     Tool.text => TextPanel(tools: _tools),
+    Tool.more => MorePanel(
+      onOpen: _openMoreTool,
+      onExit: isDesktop ? _exit : null,
+    ),
     _ => null,
   };
 
@@ -226,7 +259,10 @@ class _BoardScreenState extends State<BoardScreen> {
     return Scaffold(
       key: _scaffold,
       backgroundColor: BoardedColors.board,
-      endDrawer: ActionsDrawer(onPdfMode: _openPdfMode),
+      endDrawer: ActionsDrawer(
+        onPdfMode: _openPdfMode,
+        onExit: isDesktop ? _exit : null,
+      ),
       // The right edge is for drawing; the grey handle opens the menu.
       drawerEdgeDragWidth: 0,
       body: SafeArea(
