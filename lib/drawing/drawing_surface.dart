@@ -207,7 +207,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     } else {
       final next = [
         for (final i in session.before)
-          if (!identical(i, original)) i else if (result != null) result,
+          if (!identical(i, original)) i else ?result,
         if (original == null && result != null) result,
       ];
       widget.content

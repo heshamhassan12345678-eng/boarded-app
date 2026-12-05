@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../tools/eraser_panel.dart';
 import '../tools/panels/ink_panel.dart';
 import '../tools/panels/shape_panels.dart';
+import '../tools/panels/text_panel.dart';
 import '../tools/tool.dart';
 import '../tools/toolbar.dart';
 import '../widgets/controls.dart';
@@ -118,6 +119,7 @@ class _BoardScreenState extends State<BoardScreen> {
   /// Tools whose settings open when the chosen tool is tapped again.
   static const _panelTools = {
     Tool.select,
+    Tool.text,
     Tool.pen,
     Tool.marker,
     Tool.eraser,
@@ -165,6 +167,7 @@ class _BoardScreenState extends State<BoardScreen> {
     Tool.select => SelectPanel(tools: _tools, onChosen: _closePanels),
     Tool.shapes => ShapePanel(tools: _tools, onChosen: _closePanels),
     Tool.arrow => ArrowPanel(tools: _tools),
+    Tool.text => TextPanel(tools: _tools),
     _ => null,
   };
 
@@ -176,6 +179,40 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   void _undo() => _document.currentPage.content.undo();
+
+  /// Board shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, Delete or
+  /// Backspace delete the selection, Ctrl/Cmd+D duplicate it. While a text box has
+  /// the keyboard, keys belong to it (Backspace types, Ctrl+Z undoes typing).
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus != null &&
+        (focus.widget is EditableText ||
+            focus.findAncestorWidgetOfExactType<EditableText>() != null)) {
+      return KeyEventResult.ignored;
+    }
+    final keys = HardwareKeyboard.instance;
+    final command = keys.isControlPressed || keys.isMetaPressed;
+    final key = event.logicalKey;
+    void Function()? action;
+    if (command && key == LogicalKeyboardKey.keyZ) {
+      action = keys.isShiftPressed ? _redo : _undo;
+    } else if (keys.isControlPressed && key == LogicalKeyboardKey.keyY) {
+      action = _redo;
+    } else if (command && key == LogicalKeyboardKey.keyD) {
+      action = _duplicateSelection;
+    } else if (!command &&
+        (key == LogicalKeyboardKey.delete ||
+            key == LogicalKeyboardKey.backspace)) {
+      action = _deleteSelection;
+    }
+    if (action == null) return KeyEventResult.ignored;
+    action();
+    return KeyEventResult.handled;
+  }
+
   void _deleteSelection() =>
       _selection.deleteFrom(_document.currentPage.content);
   void _duplicateSelection() => _selection.duplicateIn(
@@ -193,38 +230,13 @@ class _BoardScreenState extends State<BoardScreen> {
       // The right edge is for drawing; the grey handle opens the menu.
       drawerEdgeDragWidth: 0,
       body: SafeArea(
-        child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
-                _undo,
-            const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): _undo,
-            const SingleActivator(
-              LogicalKeyboardKey.keyZ,
-              control: true,
-              shift: true,
-            ): _redo,
-            const SingleActivator(
-              LogicalKeyboardKey.keyZ,
-              meta: true,
-              shift: true,
-            ): _redo,
-            const SingleActivator(LogicalKeyboardKey.keyY, control: true):
-                _redo,
-            const SingleActivator(LogicalKeyboardKey.delete): _deleteSelection,
-            const SingleActivator(LogicalKeyboardKey.backspace):
-                _deleteSelection,
-            const SingleActivator(LogicalKeyboardKey.keyD, control: true):
-                _duplicateSelection,
-            const SingleActivator(LogicalKeyboardKey.keyD, meta: true):
-                _duplicateSelection,
-          },
-          child: Focus(
-            autofocus: true,
-            child: LayoutBuilder(
-              builder: (context, box) => ListenableBuilder(
-                listenable: _document,
-                builder: (context, _) => _board(box.biggest),
-              ),
+        child: Focus(
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: LayoutBuilder(
+            builder: (context, box) => ListenableBuilder(
+              listenable: _document,
+              builder: (context, _) => _board(box.biggest),
             ),
           ),
         ),

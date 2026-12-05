@@ -263,9 +263,9 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byKey(const ValueKey('tool-text')));
+    await tester.tap(find.byKey(const ValueKey('tool-ruler')));
     await tester.pump();
-    expect(find.text('Text arrives in a later beta.'), findsOneWidget);
+    expect(find.text('Ruler arrives in a later beta.'), findsOneWidget);
   });
 
   testWidgets('autosaves shortly after drawing', (tester) async {
