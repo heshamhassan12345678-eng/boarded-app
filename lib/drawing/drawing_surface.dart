@@ -76,6 +76,10 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   Selection? _ownSelection;
 
   ZoomPan get _view => widget.viewport;
+  _TextSession? _editing;
+  final TextEditingController _text = TextEditingController();
+  final FocusNode _textFocus = FocusNode(debugLabel: 'board text');
+
   Selection get _selection =>
       widget.selection ?? (_ownSelection ??= Selection());
 
@@ -110,6 +114,8 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     _live.dispose();
     _ink.dispose();
     _ownSelection?.dispose();
+    _text.dispose();
+    _textFocus.dispose();
     super.dispose();
   }
 
@@ -120,6 +126,109 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
   void _toolsChanged() {
     if (widget.tools.tool != Tool.select) _selection.clear();
+    final editing = _editing;
+    if (editing != null) {
+      if (widget.tools.tool != Tool.text && widget.tools.tool != Tool.select) {
+        _finishEditing();
+      } else if (editing.original is! NoteItem &&
+          editing.style != widget.tools.textStyle) {
+        setState(
+          () => editing.style = widget.tools.textStyle,
+        ); // the text panel changed
+      }
+    }
+  }
+
+  // --- Typing: new text, editing text and sticky notes ------------------------
+
+  /// Starts typing at [page] (new text), or in [item] (existing text or a note).
+  void _startEditing({Offset? page, BoardItem? item}) {
+    _finishEditing();
+    _selection.clear();
+    final before = widget.content.items;
+    final TextItemStyle style;
+    final String initial;
+    final Offset anchor;
+    switch (item) {
+      case TextItem():
+        style = item.style;
+        initial = item.text;
+        anchor = item.position;
+        widget.tools.textStyle = item.style;
+      case NoteItem():
+        style = widget.tools.textStyle;
+        initial = item.text;
+        anchor = item.rect.topLeft;
+      default:
+        style = widget.tools.textStyle;
+        initial = '';
+        anchor = page!;
+    }
+    if (item != null) {
+      // Hide the original while it is being edited.
+      widget.content.preview([
+        for (final i in before)
+          if (!identical(i, item)) i,
+      ]);
+    }
+    _text.text = initial;
+    setState(
+      () => _editing = _TextSession(
+        before: before,
+        original: item,
+        anchor: anchor,
+        style: style,
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _editing != null) _textFocus.requestFocus();
+    });
+  }
+
+  /// Puts the typed text on the page (one undo step); empty text adds nothing.
+  void _finishEditing() {
+    final session = _editing;
+    if (session == null) return;
+    final text = _text.text.trimRight();
+    final original = session.original;
+    final BoardItem? result = switch (original) {
+      NoteItem() => original.copyWith(text: text),
+      _ when text.isEmpty => null,
+      TextItem() => original.copyWith(text: text, style: session.style),
+      _ => TextItem(position: session.anchor, text: text, style: session.style),
+    };
+    final unchanged = switch (original) {
+      TextItem() => original.text == text && original.style == session.style,
+      NoteItem() => original.text == text,
+      _ => result == null,
+    };
+    if (unchanged) {
+      widget.content.preview(session.before);
+    } else {
+      final next = [
+        for (final i in session.before)
+          if (!identical(i, original)) i else if (result != null) result,
+        if (original == null && result != null) result,
+      ];
+      widget.content
+        ..preview(next)
+        ..commit(session.before);
+    }
+    _textFocus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+    setState(() => _editing = null);
+  }
+
+  /// The text item or note under [page], top-most first.
+  BoardItem? _textAt(Offset page) {
+    final items = widget.content.items;
+    for (var i = items.length - 1; i >= 0; i--) {
+      final item = items[i];
+      if ((item is TextItem || item is NoteItem) &&
+          item.bounds.inflate(6 / _view.scale).contains(page)) {
+        return item;
+      }
+    }
+    return null;
   }
 
   static double _pressure(PointerEvent e) {
@@ -130,6 +239,10 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
   void _down(PointerDownEvent e) {
     widget.onTouched?.call();
+    if (_editing != null) {
+      _finishEditing();
+      return;
+    }
     final dropFor = widget.tools.eyedropperFor;
     if (dropFor != null) {
       _pickColour(e.localPosition, dropFor);
@@ -213,6 +326,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
         ),
       ),
       Tool.select => _selectAction(e.localPosition),
+      Tool.text => _TextTapAction(this, e.localPosition),
       _ => _PanAction(
         this,
         e.localPosition,
@@ -338,8 +452,99 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Stack(fit: StackFit.expand, children: [_surface(), _selectionOverlay()]);
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      _surface(),
+      _selectionOverlay(),
+      if (_editing != null) _textEditor(),
+    ],
+  );
+
+  /// The text box while typing, placed where the text will be, at the board's zoom.
+  Widget _textEditor() => ListenableBuilder(
+    listenable: _view,
+    builder: (context, _) => LayoutBuilder(
+      builder: (context, box) {
+        final session = _editing!;
+        final note = session.original is NoteItem
+            ? session.original as NoteItem
+            : null;
+        final direction = textDirectionOf(_text.text);
+        final at = _view.toScreen(session.anchor);
+        final TextStyle style;
+        final double width;
+        if (note != null) {
+          final pad = note.rect.width * 0.07;
+          style = TextStyle(
+            fontFamily: TextItemStyle.inter,
+            fontFamilyFallback: TextItemStyle.fallback,
+            fontSize: note.rect.width / 11 * _view.scale,
+            height: 1.25,
+            color: const Color(0xFF2F2A1F),
+          );
+          width = (note.rect.width - 2 * pad) * _view.scale;
+        } else {
+          style = session.style.toTextStyle(scale: _view.scale);
+          width = 0;
+        }
+        final rtl = direction == TextDirection.rtl && note == null;
+        final notePad = note == null
+            ? 0.0
+            : note.rect.width * 0.07 * _view.scale;
+        final field = TextField(
+          key: const ValueKey('text-editor'),
+          controller: _text,
+          focusNode: _textFocus,
+          maxLines: null,
+          style: style,
+          cursorColor: BoardedColors.accent,
+          textDirection: direction,
+          textAlign: direction == TextDirection.rtl
+              ? TextAlign.right
+              : TextAlign.left,
+          onChanged: (_) =>
+              setState(() {}), // writing direction follows the first letter
+          decoration: InputDecoration.collapsed(
+            hintText: note == null ? 'Type here' : 'Note',
+            hintStyle: style.copyWith(
+              color: style.color?.withValues(alpha: 0.35),
+            ),
+          ),
+        );
+        final editor = DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: BoardedColors.accent.withValues(alpha: 0.6),
+            ),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: note != null
+              ? SizedBox(width: width, child: field)
+              : ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: 80,
+                    maxWidth: math.max(
+                      120,
+                      rtl ? at.dx - 8 : box.maxWidth - at.dx - 8,
+                    ),
+                  ),
+                  child: IntrinsicWidth(child: field),
+                ),
+        );
+        return Stack(
+          children: [
+            Positioned(
+              left: rtl ? null : at.dx + notePad,
+              right: rtl ? box.maxWidth - at.dx : null,
+              top: at.dy + notePad,
+              child: editor,
+            ),
+          ],
+        );
+      },
+    ),
+  );
 
   /// The selection's frame, its resize handle and its bar (Duplicate, Delete).
   /// Frame and handle let touches through to the surface below; the bar does not.
@@ -395,6 +600,16 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
                       const Offset(24, 24) / _view.scale,
                     ),
                   ),
+                  if (_selection.items.length == 1 &&
+                      (_selection.items.single is TextItem ||
+                          _selection.items.single is NoteItem))
+                    PillButton(
+                      key: const ValueKey('select-edit'),
+                      icon: 'edit',
+                      tooltip: 'Edit text',
+                      onPressed: () =>
+                          _startEditing(item: _selection.items.single),
+                    ),
                   PillButton(
                     key: const ValueKey('select-delete'),
                     icon: 'delete',
@@ -689,6 +904,50 @@ class _SelectAreaAction extends _Action {
 
   @override
   void cancel() => s._live.clear();
+}
+
+/// Text tool: a tap types (new text, or edits the text or note under the finger);
+/// a drag moves the board instead.
+class _TextTapAction extends _Action {
+  _TextTapAction(this.s, this._first) : _last = _first;
+
+  final _DrawingSurfaceState s;
+  final Offset _first;
+  Offset _last;
+  bool _panning = false;
+
+  @override
+  void move(Offset screen, double pressure) {
+    if (!_panning && (screen - _first).distance < 8) return;
+    _panning = true;
+    s._view.panBy(screen - _last);
+    _last = screen;
+  }
+
+  @override
+  void end() {
+    if (_panning) return;
+    final page = s._view.toPage(_first);
+    final existing = s._textAt(page);
+    s._startEditing(page: existing == null ? page : null, item: existing);
+  }
+
+  @override
+  void cancel() {}
+}
+
+class _TextSession {
+  _TextSession({
+    required this.before,
+    required this.original,
+    required this.anchor,
+    required this.style,
+  });
+
+  final List<BoardItem> before;
+  final BoardItem? original;
+  final Offset anchor;
+  TextItemStyle style;
 }
 
 class _PanAction extends _Action {

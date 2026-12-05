@@ -25,6 +25,8 @@ enum Tool {
   /// Built so far; the others say when they arrive (see docs/PLAN.md).
   bool get ready => switch (this) {
     Tool.hand ||
+    Tool.select ||
+    Tool.text ||
     Tool.pen ||
     Tool.marker ||
     Tool.eraser ||
@@ -133,6 +135,32 @@ class ToolController extends ChangeNotifier {
   static const int maxCustomColours = 8;
 
   /// The arrow panel's colours (concept: red, blue, green, and more).
+  /// The text panel's colours.
+  static const List<Color> textColours = [
+    Color(0xFF000000),
+    Color(0xFF1E88E5),
+    Color(0xFFE53935),
+    Color(0xFF43A047),
+    Color(0xFF8E24AA),
+  ];
+
+  /// Text sizes the panel steps through.
+  static const List<double> textSizes = [
+    12,
+    14,
+    16,
+    18,
+    20,
+    24,
+    28,
+    32,
+    40,
+    48,
+    64,
+    80,
+    96,
+  ];
+
   static const List<Color> arrowColours = [
     Color(0xFFE53935),
     Color(0xFF1E88E5),
