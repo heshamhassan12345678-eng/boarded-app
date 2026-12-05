@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tools/tool.dart';
+import 'colour_sampler.dart';
 import 'erasers.dart';
 import 'geometry.dart';
 import 'page_content.dart';
@@ -91,6 +92,11 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
   void _down(PointerDownEvent e) {
     widget.onTouched?.call();
+    final dropFor = widget.tools.eyedropperFor;
+    if (dropFor != null) {
+      _pickColour(e.localPosition, dropFor);
+      return;
+    }
     switch (e.kind) {
       case PointerDeviceKind.stylus || PointerDeviceKind.invertedStylus:
         _stylusSeen = true;
@@ -118,6 +124,20 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
           }
         }
     }
+  }
+
+  /// Eyedropper: the colour under (or nearest to) the tap becomes [tool]'s ink.
+  Future<void> _pickColour(Offset screen, Tool tool) async {
+    widget.tools.eyedropperFor = null;
+    final colour = await sampleColour(
+      widget.content.items,
+      _view.toPage(screen),
+      radius: 6 / _view.scale,
+      images: widget.images,
+    );
+    widget.tools
+      ..addCustomColour(colour)
+      ..setColourOf(tool, colour);
   }
 
   void _start(PointerDownEvent e, {bool eraser = false}) {

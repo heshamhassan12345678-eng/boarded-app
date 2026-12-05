@@ -17,7 +17,7 @@ class Toolbar extends StatelessWidget {
     super.key,
     required this.tools,
     required this.onTap,
-    required this.eraserLink,
+    required this.links,
   });
 
   final ToolController tools;
@@ -25,8 +25,8 @@ class Toolbar extends StatelessWidget {
   /// A tool was tapped (the board screen chooses it, or opens its panel).
   final ValueChanged<Tool> onTap;
 
-  /// Where the eraser panel attaches.
-  final LayerLink eraserLink;
+  /// Where each tool's panel attaches.
+  final Map<Tool, LayerLink> links;
 
   static const double width = 52;
   static const double chosenScale = 1.18;
@@ -56,10 +56,7 @@ class Toolbar extends StatelessWidget {
                   'marker',
                   ToolTint(tools.markerColor, markerShading),
                 ),
-                CompositedTransformTarget(
-                  link: eraserLink,
-                  child: _artTool(Tool.eraser, 'eraser', null),
-                ),
+                _artTool(Tool.eraser, 'eraser', null),
                 _artTool(Tool.ruler, 'ruler', null),
                 _iconTool(Tool.text, 'text'),
                 _iconTool(Tool.shapes, 'shapes'),
@@ -76,25 +73,28 @@ class Toolbar extends StatelessWidget {
 
   Widget _iconTool(Tool tool, String icon) {
     final chosen = tools.tool == tool;
-    return _ToolButton(
-      tool: tool,
-      chosen: chosen,
-      onTap: () => onTap(tool),
-      child: SizedBox(
-        height: 40,
-        child: Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: 38,
-            height: 36,
-            decoration: BoxDecoration(
-              color: chosen ? BoardedColors.panelRaised : null,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: SymbolIcon(
-                icon,
-                color: chosen ? BoardedColors.accent : BoardedColors.onPanel,
+    return _anchored(
+      tool,
+      _ToolButton(
+        tool: tool,
+        chosen: chosen,
+        onTap: () => onTap(tool),
+        child: SizedBox(
+          height: 40,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 38,
+              height: 36,
+              decoration: BoxDecoration(
+                color: chosen ? BoardedColors.panelRaised : null,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: SymbolIcon(
+                  icon,
+                  color: chosen ? BoardedColors.accent : BoardedColors.onPanel,
+                ),
               ),
             ),
           ),
@@ -105,30 +105,40 @@ class Toolbar extends StatelessWidget {
 
   Widget _artTool(Tool tool, String art, ToolTint? tint) {
     final chosen = tools.tool == tool;
-    return _ToolButton(
-      tool: tool,
-      chosen: chosen,
-      onTap: () => onTap(tool),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: AnimatedScale(
-            scale: chosen ? chosenScale : 1.0,
+    return _anchored(
+      tool,
+      _ToolButton(
+        tool: tool,
+        chosen: chosen,
+        onTap: () => onTap(tool),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Align(
             alignment: Alignment.centerLeft,
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOutBack,
-            child: SvgPicture(
-              SvgAssetLoader(
-                'assets/tools/$art.svg',
-                colorMapper: chosen ? tint : null,
+            child: AnimatedScale(
+              scale: chosen ? chosenScale : 1.0,
+              alignment: Alignment.centerLeft,
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutBack,
+              child: SvgPicture(
+                SvgAssetLoader(
+                  'assets/tools/$art.svg',
+                  colorMapper: chosen ? tint : null,
+                ),
+                width: 40,
               ),
-              width: 40,
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _anchored(Tool tool, Widget child) {
+    final link = links[tool];
+    return link == null
+        ? child
+        : CompositedTransformTarget(link: link, child: child);
   }
 }
 

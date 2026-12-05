@@ -7,8 +7,14 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ICONS=(
   arrow_selector_tool:select touch_app:hand lasso_select:lasso text_fields:text shapes:shapes
-  line_end:arrow apps:more undo:undo redo:redo arrow_back:page_previous arrow_forward:page_next
+  line_end:arrow more_horiz:more undo:undo redo:redo arrow_back:page_previous arrow_forward:page_next
   picture_as_pdf:pdf close:close calculate:calculator
+  add:add colorize:eyedropper format_bold:bold format_italic:italic format_underlined:underline
+  format_strikethrough:strike format_color_fill:fill arrow_right_alt:tip_end sync_alt:tip_both
+  keyboard_arrow_up:size_up keyboard_arrow_down:size_down delete:delete content_copy:duplicate edit:edit
+  hourglass_top:timer timer:stopwatch sticky_note_2:note add_photo_alternate:image
+  person_search:picker casino:dice play_arrow:play pause:pause restart_alt:reset backspace:backspace
+  check:check drag_indicator:drag
 )
 mkdir -p assets/icons design/icons
 for pair in "${ICONS[@]}"; do

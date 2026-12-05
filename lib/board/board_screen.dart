@@ -7,6 +7,7 @@ import '../drawing/drawing_surface.dart';
 import '../storage/board_store.dart';
 import '../theme.dart';
 import '../tools/eraser_panel.dart';
+import '../tools/panels/ink_panel.dart';
 import '../tools/tool.dart';
 import '../tools/toolbar.dart';
 import '../widgets/controls.dart';
@@ -28,12 +29,14 @@ class BoardScreen extends StatefulWidget {
 class _BoardScreenState extends State<BoardScreen> {
   final _scaffold = GlobalKey<ScaffoldState>();
   final _tools = ToolController();
-  final _eraserLink = LayerLink();
+  final _links = {for (final tool in Tool.values) tool: LayerLink()};
   BoardDocument _document = BoardDocument();
   Autosave? _autosave;
   late final AppLifecycleListener _lifecycle;
   bool _loaded = false;
-  bool _eraserPanel = false;
+
+  /// The tool whose panel is open beside the toolbar, if any.
+  Tool? _panel;
 
   @override
   void initState() {
@@ -108,13 +111,16 @@ class _BoardScreenState extends State<BoardScreen> {
     super.dispose();
   }
 
+  /// Tools whose settings open when the chosen tool is tapped again.
+  static const _panelTools = {Tool.pen, Tool.marker, Tool.eraser};
+
   void _toolTapped(Tool tool) {
-    if (tool == Tool.eraser && _tools.tool == Tool.eraser) {
-      setState(() => _eraserPanel = !_eraserPanel);
+    if (_tools.tool == tool && _panelTools.contains(tool)) {
+      setState(() => _panel = _panel == tool ? null : tool);
       return;
     }
     _tools.choose(tool);
-    setState(() => _eraserPanel = false);
+    setState(() => _panel = null);
     if (!tool.ready) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -125,8 +131,27 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   void _closePanels() {
-    if (_eraserPanel) setState(() => _eraserPanel = false);
+    if (_panel != null) setState(() => _panel = null);
   }
+
+  void _startEyedropper() {
+    _closePanels();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Tap the board to pick a color.')),
+      );
+  }
+
+  Widget? _panelFor(Tool tool) => switch (tool) {
+    Tool.pen || Tool.marker => InkPanel(
+      tool: tool,
+      tools: _tools,
+      onEyedropper: _startEyedropper,
+    ),
+    Tool.eraser => EraserPanel(tools: _tools, onChosen: _closePanels),
+    _ => null,
+  };
 
   void _openPdfMode() {
     Navigator.of(context).pop(); // close the actions menu
@@ -200,25 +225,21 @@ class _BoardScreenState extends State<BoardScreen> {
           top: 12,
           bottom: 76, // keep clear of the zoom and undo/redo pills
           child: Center(
-            child: Toolbar(
-              tools: _tools,
-              onTap: _toolTapped,
-              eraserLink: _eraserLink,
-            ),
+            child: Toolbar(tools: _tools, onTap: _toolTapped, links: _links),
           ),
         ),
-        if (_eraserPanel)
+        if (_panel case final tool? when _panelFor(tool) != null)
           Positioned(
             left: 0,
             top: 0,
             child: CompositedTransformFollower(
-              link: _eraserLink,
+              link: _links[tool]!,
               targetAnchor: Alignment.centerRight,
               followerAnchor: Alignment.centerLeft,
               offset: const Offset(14, 0),
-              child: EraserPanel(
-                tools: _tools,
-                onChosen: () => setState(() => _eraserPanel = false),
+              child: KeyedSubtree(
+                key: ValueKey('panel-${tool.name}'),
+                child: _panelFor(tool)!,
               ),
             ),
           ),
