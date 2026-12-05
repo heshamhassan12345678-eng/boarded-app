@@ -1,4 +1,6 @@
-"""Write assets/tools/{pen,marker,eraser,ruler}.svg.
+"""Write design/tools-traced/{pen,marker,eraser,ruler}.svg: faithful traces of the original art.
+
+The app draws its own smoother versions (draw_tools.py -> assets/tools/).
 
     python tool/assets/svg_tools.py
 
@@ -19,7 +21,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-OUT = os.path.join(ROOT, "assets", "tools")
+OUT = os.path.join(ROOT, "design", "tools-traced")
 
 
 def svg(name: str, w: int, h: int, body: str, note: str) -> str:

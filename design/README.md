@@ -34,6 +34,14 @@ one shape and no specks, 4 px margin, native resolution. Preview: `previews/cuto
 
 ## ../assets/tools/: the SVGs the app uses
 
+Since 2026-12-05 the app draws a smoother redraw of the art (`draw_tools.py`), because the
+traced tools looked chunky in the toolbar: the same tools coming out of the bar's left edge,
+with slimmer bodies, smooth curves, and light and shade laid over the colours so a chosen
+colour still looks round. `AppToolArt` in `test_assets.py` checks it (shape, left edge,
+shading, tinting).
+
+## tools-traced/: exact traces of the original art
+
 Drawn by `svg_tools.py` from numbers measured on the cut-outs:
 - `measure.py`: sub-pixel edges and colour regions.
 - `fit_shapes.py`: corners fitted as elliptical arcs or squircle-like Béziers, sweeps (pen cone, marker shoulders, highlight band) as cubic Béziers, with 0.2–0.6 px mean error (1.4 px on the blurry ruler).

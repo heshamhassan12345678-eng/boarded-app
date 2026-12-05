@@ -1,17 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 682 270" width="682" height="270">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 44" width="160" height="44">
   <!-- Boarded ruler. Fixed colours. -->
-  <path fill="#FED449" d="M0 7.95H592.05C653.55 7.95 674.05 30.83 674.05 99.45V170.56C674.05 257.49 669.7 262.06 587.05 262.06H0Z"/>
-  <g fill="#9A7834">
-    <rect x="25.25" y="185.30" width="20.86" height="60.10" rx="10.43"/>
-    <rect x="93.36" y="135.50" width="23.91" height="109.90" rx="11.96"/>
-    <rect x="157.44" y="185.30" width="19.81" height="60.10" rx="9.90"/>
-    <rect x="215.91" y="185.30" width="20.13" height="60.10" rx="10.06"/>
-    <rect x="274.01" y="135.50" width="23.10" height="109.90" rx="11.55"/>
-    <rect x="336.02" y="185.30" width="19.87" height="60.10" rx="9.94"/>
-    <rect x="394.06" y="185.30" width="19.89" height="60.10" rx="9.95"/>
-    <rect x="450.20" y="135.50" width="22.99" height="109.90" rx="11.49"/>
-    <rect x="509.10" y="185.30" width="19.59" height="60.10" rx="9.79"/>
-    <rect x="564.68" y="185.30" width="19.24" height="60.10" rx="9.62"/>
-    <rect x="619.28" y="135.50" width="22.85" height="109.90" rx="11.43"/>
+  <path fill="#FDD663" d="M0 6H146C151 6 154 9 154 14V30C154 35 151 38 146 38H0Z"/>
+  <path fill="#FFFFFF" fill-opacity="0.5" d="M0 9.5H146C148.5 9.5 150.2 10.6 150.6 12.6V14H0Z"/>
+  <path fill="#000000" fill-opacity="0.1" d="M0 33H154V30C154 35 151 38 146 38H0Z"/>
+  <g fill="#9A6A00" fill-opacity="0.75">
+    <rect x="8.6" y="29" width="2.8" height="9" rx="1.4"/>
+    <rect x="20.2" y="22" width="2.8" height="16" rx="1.4"/>
+    <rect x="31.8" y="29" width="2.8" height="9" rx="1.4"/>
+    <rect x="43.4" y="29" width="2.8" height="9" rx="1.4"/>
+    <rect x="55.0" y="29" width="2.8" height="9" rx="1.4"/>
+    <rect x="66.6" y="22" width="2.8" height="16" rx="1.4"/>
+    <rect x="78.2" y="29" width="2.8" height="9" rx="1.4"/>
+    <rect x="89.8" y="29" width="2.8" height="9" rx="1.4"/>
+    <rect x="101.4" y="29" width="2.8" height="9" rx="1.4"/>
+    <rect x="113.0" y="22" width="2.8" height="16" rx="1.4"/>
+    <rect x="124.6" y="29" width="2.8" height="9" rx="1.4"/>
+    <rect x="136.2" y="29" width="2.8" height="9" rx="1.4"/>
   </g>
 </svg>

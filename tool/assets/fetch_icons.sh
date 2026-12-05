@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Fetch the Material Symbols icons the app uses (Outlined, FILL 0, wght 400, GRAD 0).
+# Fetch the Material Symbols icons the app uses (Rounded, FILL 0, wght 300, GRAD 0):
+# rounded ends and a lighter line than the default (Outlined 400), which looked chunky.
 #   assets/icons/<alias>.svg   24 px optical size, used in the app
-#   design/icons/<alias>.svg   48 px optical size, the same style as the PNGs in the original Assets folder
+#   design/icons/<alias>.svg   48 px optical size, for design work
 # Source: Google Fonts' Material Symbols (Apache 2.0).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -21,7 +22,7 @@ for pair in "${ICONS[@]}"; do
   name=${pair%%:*}; alias=${pair##*:}
   for size in 24 48; do
     dir=assets/icons; [ "$size" = 48 ] && dir=design/icons
-    url="https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsoutlined/$name/default/${size}px.svg"
+    url="https://fonts.gstatic.com/s/i/short-term/release/materialsymbolsrounded/$name/wght300/${size}px.svg"
     curl -fsS --retry 3 --max-time 30 -o "$dir/$alias.svg" "$url"
   done
   echo "fetched $name -> $alias"

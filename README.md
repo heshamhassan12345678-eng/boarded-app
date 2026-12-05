@@ -75,9 +75,9 @@ lib/
   board/                          board screen, pages, page switcher, actions menu
   tools/                          tools, toolbar, tinting, palette (generated)
   widgets/                        pills, icon buttons
-assets/tools/*.svg                pen, marker, eraser, ruler (tintable, traced from the art)
-assets/icons/*.svg                Material Symbols used in the UI
-design/                           concept sketches, cut-out masters, palette, 48 px icons
+assets/tools/*.svg                pen, marker, eraser, ruler (tintable, smooth redraw of the art)
+assets/icons/*.svg                Material Symbols (Rounded, light) used in the UI
+design/                           concept sketches, cut-out masters, exact traces, palette, 48 px icons
 tool/assets/                      asset pipeline and its checks (Python)
 .github/workflows/                CI (every push) and Build apps (all six platforms)
 ```
@@ -89,7 +89,8 @@ The tool art and icons were made from the original `Assets` folder by a reproduc
 ```sh
 pip install -r tool/assets/requirements.txt
 python tool/assets/build_assets.py        # cut-outs, palette, concept images
-python tool/assets/svg_tools.py           # tool SVGs (measured with measure.py / fit_shapes.py)
+python tool/assets/draw_tools.py          # the toolbar art the app uses
+python tool/assets/svg_tools.py           # exact traces of the original art (design/tools-traced)
 tool/assets/fetch_icons.sh                # Material Symbols
 python -m unittest tool/assets/test_assets.py
 ```

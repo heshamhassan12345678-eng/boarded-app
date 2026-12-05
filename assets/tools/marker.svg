@@ -1,7 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 472 286" width="472" height="286">
-  <!-- Boarded marker. tint-body takes the chosen colour; tint-highlight, tint-collar and tint-tip take it x1.064, x0.93 and x1.08. -->
-  <path id="tint-body" fill="#ECECEE" d="M0 7.95H86C115.25 7.95 151.03 70.75 182 70.75H319.75A22.25 23.25 0 0 1 342 94V191.26A22.75 25 0 0 1 319.25 216.26H182C150.01 216.26 109.42 278.19 86 278.19H0Z"/>
-  <path id="tint-highlight" fill="#FBFBFC" d="M0 7.95H86C115.25 7.95 151.03 70.75 182 70.75H319.75A22.25 23.25 0 0 1 342 94V119.12H176C139.85 119.12 108.1 59.69 84 59.69H0Z"/>
-  <rect id="tint-collar" fill="#DDDDDF" x="341.79" y="102.2" width="16.69" height="82.99"/>
-  <path id="tint-tip" fill="#FEFDFD" d="M358.28 102.2H437.13L464.55 171.23Q470.09 185.19 455.09 185.19H358.28Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 64" width="160" height="64">
+  <!-- Boarded marker. tint-body takes the chosen colour; tint-collar and tint-tip take it x0.93 and x1.08. -->
+  <path id="tint-body" fill="#E8EAED" d="M0 6H58C68 6 74 14 82 14H112C115 14 117 16 117 19V45C117 48 115 50 112 50H82C74 50 68 58 58 58H0Z"/>
+  <rect id="tint-collar" fill="#C9CCD1" x="116" y="19" width="8" height="26" rx="1.5"/>
+  <path id="tint-tip" fill="#F8F9FA" d="M123 21H139C140.5 21 141.6 21.8 142.2 23.2L150.6 40C151.4 41.6 150.4 43 148.6 43H123Z"/>
+  <path fill="#FFFFFF" fill-opacity="0.5" d="M0 10H58C66 10 71 18 80 18H112V22.5H80C70 22.5 66 15 58 15H0Z"/>
+  <path fill="#000000" fill-opacity="0.15" d="M0 47H58C66 47 70 42 80 42H117V45C117 48 115 50 112 50H82C74 50 68 58 58 58H0Z"/>
+  <path fill="#000000" fill-opacity="0.12" d="M123 35H148.1L150.6 40C151.4 41.6 150.4 43 148.6 43H123Z"/>
 </svg>

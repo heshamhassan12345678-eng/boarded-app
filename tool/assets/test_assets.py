@@ -1,7 +1,8 @@
 """Checks every processed asset must pass.
 
 Run:  RASTER_DIR=... SVG_DIR=... python -m unittest tool/assets/test_assets.py -v
-Defaults point at the repo's design/raster and assets/tools folders.
+Defaults point at the repo's design/raster and design/tools-traced folders; the art the
+app draws (assets/tools, from draw_tools.py) has its own checks in AppToolArt.
 """
 from __future__ import annotations
 
@@ -20,7 +21,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 RASTER_DIR = os.environ.get("RASTER_DIR", os.path.join(ROOT, "design", "raster"))
-SVG_DIR = os.environ.get("SVG_DIR", os.path.join(ROOT, "assets", "tools"))
+SVG_DIR = os.environ.get("SVG_DIR", os.path.join(ROOT, "design", "tools-traced"))
+APP_ART_DIR = os.path.join(ROOT, "assets", "tools")
 
 # name -> does the art run off the left edge (tools sticking out of the toolbar)?
 RASTERS = {
@@ -217,6 +219,79 @@ class SvgAssets(unittest.TestCase):
                 opaque = a0 > 0.99
                 changed = (np.abs(rgb0 - rgb1).sum(axis=2) > 60) & opaque
                 self.assertGreater(changed.sum() / opaque.sum(), 0.03, "tint changes almost nothing")
+
+
+class AppToolArt(unittest.TestCase):
+    """The smoother toolbar art the app draws (draw_tools.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import draw_tools
+        import svgrender
+        cls.make = draw_tools.TOOLS
+        cls.svg, cls.size = {}, {}
+        for n in cls.make:
+            with open(os.path.join(APP_ART_DIR, n + ".svg"), encoding="utf-8") as f:
+                cls.svg[n] = f.read()
+            box = ET.fromstring(cls.svg[n]).get("viewBox").split()
+            cls.size[n] = (int(float(box[2])), int(float(box[3])))
+        names = list(cls.make)
+        tinted = [n for n in names if n in TINTABLE]
+        out = svgrender.render_rgba(
+            [(cls.svg[n], *cls.size[n]) for n in names]
+            + [(SvgAssets.tint(cls.svg[n]), *cls.size[n]) for n in tinted]
+        )
+        cls.rendered = dict(zip(names, out[:len(names)]))
+        cls.rendered_tinted = dict(zip(tinted, out[len(names):]))
+
+    def test_files_are_what_the_script_draws(self):
+        for name, make in self.make.items():
+            with self.subTest(name):
+                self.assertEqual(self.svg[name], make(), "run python tool/assets/draw_tools.py")
+
+    def test_structure(self):
+        for name, text in self.svg.items():
+            with self.subTest(name):
+                root = ET.fromstring(text)
+                self.assertEqual(self.size[name][0], draw_tools_width(), "every tool is the same width")
+                self.assertNotIn("href", text, "external references")
+                ids = [e.get("id") for e in root.iter() if e.get("id")]
+                self.assertEqual(any(i.startswith("tint") for i in ids), name in TINTABLE)
+
+    def test_comes_out_of_the_left_edge(self):
+        for name, (_, alpha) in self.rendered.items():
+            with self.subTest(name):
+                h = alpha.shape[0]
+                left = alpha[:, 0] > 0.99
+                self.assertGreater(left.sum(), 0.5 * h, "the left edge is cut flat, as if behind the bar")
+                self.assertLess(alpha[:, -1].max(), 0.01, "room on the right")
+                self.assertLess(max(alpha[0].max(), alpha[-1].max()), 0.01, "room above and below")
+
+    def test_round_not_flat(self):
+        # Light along the top and shade along the bottom: the middle column of the
+        # body is lighter near the top than near the bottom.
+        for name, (rgb, alpha) in self.rendered.items():
+            with self.subTest(name):
+                col = 20
+                rows = np.nonzero(alpha[:, col] > 0.99)[0]
+                top, bottom = rows.min(), rows.max()
+                upper = rgb[top + (bottom - top) // 4, col].sum()
+                lower = rgb[bottom - 2, col].sum()
+                self.assertGreater(upper, lower + 20, f"top {upper:.0f} vs bottom {lower:.0f}")
+
+    def test_tint_recolours_without_changing_shape(self):
+        for name, (rgb1, a1) in self.rendered_tinted.items():
+            with self.subTest(name):
+                rgb0, a0 = self.rendered[name]
+                self.assertLess(np.abs(a0 - a1).max(), 0.02, "tinting changed the shape")
+                opaque = a0 > 0.99
+                changed = (np.abs(rgb0 - rgb1).sum(axis=2) > 60) & opaque
+                self.assertGreater(changed.sum() / opaque.sum(), 0.03, "tint changes almost nothing")
+
+
+def draw_tools_width() -> int:
+    import draw_tools
+    return draw_tools.WIDTH
 
 
 if __name__ == "__main__":
