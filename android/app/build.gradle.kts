@@ -51,6 +51,12 @@ android {
         }
     }
 
+    // Release builds skip Android lint: it is a check, not part of the build, and it crashed
+    // inside a plugin's Java sources (image_picker_android, "a bug in lint", 2026-12-05).
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (keystorePropertiesFile.exists()) "release" else "debug")
