@@ -3,6 +3,7 @@ import 'package:boarded/drawing/colour_sampler.dart';
 import 'package:boarded/drawing/items.dart';
 import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/tools/palette.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,6 +47,7 @@ Future<void> openPanel(WidgetTester tester, String tool) async {
 
 void main() {
   group('shapes and arrows', shapesAndArrows);
+  group('select', selectOnBoard);
 
   testWidgets(
     'pen panel: the 24 standard colours; choosing one colours the ink',
@@ -257,5 +259,44 @@ void shapesAndArrows() {
     await tester.tapAt(const Offset(600, 400));
     await tester.pump(const Duration(milliseconds: 1200));
     expect(store.saves, 0);
+  });
+}
+
+void selectOnBoard() {
+  testWidgets('the select panel switches between tap and lasso', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openPanel(tester, 'select');
+    expect(find.byKey(const ValueKey('select-mode-lasso')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('select-mode-lasso')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('panel-select')), findsNothing);
+    await openPanel(tester, 'select');
+    final lasso = tester.widget<Container>(
+      find.descendant(
+        of: find.byKey(const ValueKey('select-mode-lasso')),
+        matching: find.byType(Container),
+      ),
+    );
+    expect(
+      (lasso.decoration as BoxDecoration).color,
+      isNotNull,
+      reason: 'lasso is highlighted',
+    );
+  });
+
+  testWidgets('the Delete key removes what is selected', (tester) async {
+    final store = await pumpApp(tester);
+    await drawLine(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-select')));
+    await tester.pump();
+    await tester.tapAt(const Offset(600, 300));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('select-delete')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pump(const Duration(milliseconds: 1200));
+    final page = (store.saved!['pages'] as List).first as Map;
+    expect(page['items'], isEmpty);
   });
 }

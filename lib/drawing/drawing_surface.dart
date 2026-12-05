@@ -5,11 +5,14 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme.dart';
 import '../tools/tool.dart';
+import '../widgets/controls.dart';
 import 'colour_sampler.dart';
 import 'erasers.dart';
 import 'geometry.dart';
 import 'page_content.dart';
+import 'selection.dart';
 import 'items.dart';
 import 'image_library.dart';
 import 'item_painter.dart';
@@ -35,6 +38,7 @@ class DrawingSurface extends StatefulWidget {
     required this.tools,
     this.images,
     this.onTouched,
+    this.selection,
   });
 
   final PageContent content;
@@ -46,6 +50,9 @@ class DrawingSurface extends StatefulWidget {
 
   /// Called when a pointer goes down on the surface (e.g. to close open panels).
   final VoidCallback? onTouched;
+
+  /// What the select tool has chosen; the surface makes its own when not given.
+  final Selection? selection;
 
   /// Eraser sizes on screen, whatever the zoom.
   static const double partEraserRadius = 10;
@@ -66,22 +73,53 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   double _panZoomScale = 1;
   final _Live _live = _Live();
   final _InkCache _ink = _InkCache();
+  Selection? _ownSelection;
 
   ZoomPan get _view => widget.viewport;
+  Selection get _selection =>
+      widget.selection ?? (_ownSelection ??= Selection());
+
+  @override
+  void initState() {
+    super.initState();
+    widget.content.addListener(_contentChanged);
+    widget.tools.addListener(_toolsChanged);
+  }
 
   @override
   void didUpdateWidget(DrawingSurface old) {
     super.didUpdateWidget(old);
     if (old.content != widget.content || old.viewport != widget.viewport) {
       _cancelAction();
+      _selection.clear();
+    }
+    if (old.content != widget.content) {
+      old.content.removeListener(_contentChanged);
+      widget.content.addListener(_contentChanged);
+    }
+    if (old.tools != widget.tools) {
+      old.tools.removeListener(_toolsChanged);
+      widget.tools.addListener(_toolsChanged);
     }
   }
 
   @override
   void dispose() {
+    widget.content.removeListener(_contentChanged);
+    widget.tools.removeListener(_toolsChanged);
     _live.dispose();
     _ink.dispose();
+    _ownSelection?.dispose();
     super.dispose();
+  }
+
+  /// Undo, erasing and the like can take selected items away.
+  void _contentChanged() {
+    if (_action is! _TransformAction) _selection.keepOnly(widget.content.items);
+  }
+
+  void _toolsChanged() {
+    if (widget.tools.tool != Tool.select) _selection.clear();
   }
 
   static double _pressure(PointerEvent e) {
@@ -174,6 +212,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
           startTip: tools.arrowBothEnds,
         ),
       ),
+      Tool.select => _selectAction(e.localPosition),
       _ => _PanAction(
         this,
         e.localPosition,
@@ -208,6 +247,39 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       width: width,
       filled: tools.shapeFilled,
     );
+  }
+
+  /// The selection's frame on screen, if something is selected.
+  Rect? get _selectionBox {
+    final b = _selection.bounds;
+    if (b == null) return null;
+    return Rect.fromPoints(
+      _view.toScreen(b.topLeft),
+      _view.toScreen(b.bottomRight),
+    ).inflate(6);
+  }
+
+  _Action _selectAction(Offset screen) {
+    final page = _view.toPage(screen);
+    final box = _selectionBox;
+    if (box != null) {
+      if ((screen - box.bottomRight).distance <= 22) {
+        return _TransformAction(this, page, resize: true);
+      }
+      if (box.contains(screen)) return _TransformAction(this, page);
+    }
+    if (widget.tools.selectMode == SelectMode.lasso) {
+      return _SelectAreaAction(this, lasso: true);
+    }
+    // Part select: the top-most item under the finger, ready to be dragged.
+    final items = widget.content.items;
+    for (var i = items.length - 1; i >= 0; i--) {
+      if (items[i].touchedBy(page, page, 10 / _view.scale)) {
+        _selection.set({items[i]});
+        return _TransformAction(this, page);
+      }
+    }
+    return _SelectAreaAction(this, lasso: false);
   }
 
   void _begin(int pointer, _Action action) {
@@ -266,7 +338,79 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   }
 
   @override
-  Widget build(BuildContext context) => Listener(
+  Widget build(BuildContext context) =>
+      Stack(fit: StackFit.expand, children: [_surface(), _selectionOverlay()]);
+
+  /// The selection's frame, its resize handle and its bar (Duplicate, Delete).
+  /// Frame and handle let touches through to the surface below; the bar does not.
+  Widget _selectionOverlay() => ListenableBuilder(
+    listenable: Listenable.merge([_selection, _view, widget.tools]),
+    builder: (context, _) {
+      final box = _selectionBox;
+      if (box == null || widget.tools.tool != Tool.select) {
+        return const SizedBox.shrink();
+      }
+      return Stack(
+        children: [
+          Positioned.fromRect(
+            rect: box,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: BoardedColors.accent, width: 1.5),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: box.right - 9,
+            top: box.bottom - 9,
+            child: IgnorePointer(
+              child: Container(
+                key: const ValueKey('select-resize'),
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: BoardedColors.accent, width: 2.5),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: box.left,
+            top: box.top >= 56 ? box.top - 52 : box.bottom + 12,
+            child: Pill(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PillButton(
+                    key: const ValueKey('select-duplicate'),
+                    icon: 'duplicate',
+                    tooltip: 'Duplicate',
+                    onPressed: () => _selection.duplicateIn(
+                      widget.content,
+                      const Offset(24, 24) / _view.scale,
+                    ),
+                  ),
+                  PillButton(
+                    key: const ValueKey('select-delete'),
+                    icon: 'delete',
+                    tooltip: 'Delete',
+                    onPressed: () => _selection.deleteFrom(widget.content),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  Widget _surface() => Listener(
     behavior: HitTestBehavior.opaque,
     onPointerDown: _down,
     onPointerMove: _move,
@@ -449,6 +593,104 @@ class _ShapeAction extends _Action {
   void cancel() => s._live.clear();
 }
 
+/// Moves the selection, or (with [resize]) scales it from its top-left corner.
+class _TransformAction extends _Action {
+  _TransformAction(this.s, this.from, {this.resize = false})
+    : before = s.widget.content.items,
+      chosen = s._selection.items,
+      origin = s._selection.bounds?.topLeft ?? Offset.zero;
+
+  final _DrawingSurfaceState s;
+  final Offset from;
+  final bool resize;
+  final List<BoardItem> before;
+  final Set<BoardItem> chosen;
+  final Offset origin;
+
+  @override
+  void move(Offset screen, double pressure) {
+    final p = s._view.toPage(screen);
+    BoardItem change(BoardItem item) {
+      if (!resize) return item.transformed(delta: p - from);
+      final d0 = (from - origin).distance;
+      final scale = d0 == 0
+          ? 1.0
+          : ((p - origin).distance / d0).clamp(0.1, 20.0);
+      return item.transformed(scale: scale, origin: origin);
+    }
+
+    final moved = <BoardItem>[];
+    final next = [
+      for (final item in before)
+        if (chosen.contains(item)) (moved..add(change(item))).last else item,
+    ];
+    s.widget.content.preview(next);
+    s._selection.set(moved);
+  }
+
+  @override
+  void end() => s.widget.content.commit(before);
+
+  @override
+  void cancel() {
+    s.widget.content.preview(before);
+    s._selection.set(chosen);
+  }
+}
+
+/// Selects what a box (part select, dragging on empty space) or a loop (lasso) covers.
+class _SelectAreaAction extends _Action {
+  _SelectAreaAction(this.s, {required this.lasso});
+
+  final _DrawingSurfaceState s;
+  final bool lasso;
+  final List<Offset> _points = [];
+
+  @override
+  void start(Offset screen, double pressure) {
+    s._selection.clear();
+    _points.add(s._view.toPage(screen));
+  }
+
+  @override
+  void move(Offset screen, double pressure) {
+    final p = s._view.toPage(screen);
+    if (lasso) {
+      if ((p - _points.last).distance * s._view.scale >= 2) _points.add(p);
+      s._live.show(lasso: [for (final q in _points) s._view.toScreen(q)]);
+    } else {
+      _points
+        ..length = 1
+        ..add(p);
+      s._live.show(
+        box: Rect.fromPoints(s._view.toScreen(_points.first), screen),
+      );
+    }
+  }
+
+  @override
+  void end() {
+    s._live.clear();
+    final List<Offset> area;
+    if (lasso) {
+      area = _points;
+    } else if (_points.length < 2) {
+      area = const [];
+    } else {
+      final r = Rect.fromPoints(_points.first, _points.last);
+      area = [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft];
+    }
+    if (area.length < 3) return; // a tap on empty space: nothing selected
+    s._selection.set([
+      for (final item in s.widget.content.items)
+        if (item.shareInside(area) >= 0.6) item,
+    ]);
+  }
+
+  @override
+  void cancel() => s._live.clear();
+}
+
 class _PanAction extends _Action {
   _PanAction(this.s, this._last);
 
@@ -500,17 +742,20 @@ class _Live extends ChangeNotifier {
   Offset? eraserAt;
   double eraserRadius = 0;
   List<Offset> lasso = const [];
+  Rect? box;
 
   void show({
     BoardItem? item,
     Offset? eraserAt,
     double eraserRadius = 0,
     List<Offset> lasso = const [],
+    Rect? box,
   }) {
     this.item = item;
     this.eraserAt = eraserAt;
     this.eraserRadius = eraserRadius;
     this.lasso = lasso;
+    this.box = box;
     notifyListeners();
   }
 
@@ -605,6 +850,18 @@ class _LivePainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5
             ..color = const Color(0x99000000),
+        );
+    }
+    final box = live.box;
+    if (box != null) {
+      canvas
+        ..drawRect(box, Paint()..color = const Color(0x144C8DFF))
+        ..drawRect(
+          box,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = const Color(0xFF4C8DFF),
         );
     }
     if (live.lasso.length > 1) {

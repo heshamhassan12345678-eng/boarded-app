@@ -88,3 +88,57 @@ class _Option extends StatelessWidget {
     ),
   );
 }
+
+/// Next to the select tool (concept: "Choose from lasso select or part select").
+class SelectPanel extends StatelessWidget {
+  const SelectPanel({super.key, required this.tools, required this.onChosen});
+
+  final ToolController tools;
+  final VoidCallback onChosen;
+
+  @override
+  Widget build(BuildContext context) => Pill(
+    padding: const EdgeInsets.all(6),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (mode, icon) in const [
+          (SelectMode.lasso, 'lasso'),
+          (SelectMode.part, 'select'),
+        ])
+          Padding(
+            padding: const EdgeInsets.all(2),
+            child: Tooltip(
+              message: mode.label,
+              child: InkWell(
+                key: ValueKey('select-mode-${mode.name}'),
+                borderRadius: BorderRadius.circular(9),
+                onTap: () {
+                  tools.selectMode = mode;
+                  onChosen();
+                },
+                child: Container(
+                  width: 42,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: tools.selectMode == mode
+                        ? BoardedColors.panelRaised
+                        : null,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Center(
+                    child: SymbolIcon(
+                      icon,
+                      color: tools.selectMode == mode
+                          ? BoardedColors.accent
+                          : BoardedColors.onPanel,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}

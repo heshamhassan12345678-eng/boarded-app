@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../drawing/drawing_surface.dart';
+import '../drawing/selection.dart';
 import '../storage/board_store.dart';
 import '../theme.dart';
 import '../tools/eraser_panel.dart';
@@ -30,6 +31,7 @@ class BoardScreen extends StatefulWidget {
 class _BoardScreenState extends State<BoardScreen> {
   final _scaffold = GlobalKey<ScaffoldState>();
   final _tools = ToolController();
+  final _selection = Selection();
   final _links = {for (final tool in Tool.values) tool: LayerLink()};
   BoardDocument _document = BoardDocument();
   Autosave? _autosave;
@@ -109,11 +111,13 @@ class _BoardScreenState extends State<BoardScreen> {
     _autosave?.dispose();
     _document.dispose();
     _tools.dispose();
+    _selection.dispose();
     super.dispose();
   }
 
   /// Tools whose settings open when the chosen tool is tapped again.
   static const _panelTools = {
+    Tool.select,
     Tool.pen,
     Tool.marker,
     Tool.eraser,
@@ -158,6 +162,7 @@ class _BoardScreenState extends State<BoardScreen> {
       onEyedropper: _startEyedropper,
     ),
     Tool.eraser => EraserPanel(tools: _tools, onChosen: _closePanels),
+    Tool.select => SelectPanel(tools: _tools, onChosen: _closePanels),
     Tool.shapes => ShapePanel(tools: _tools, onChosen: _closePanels),
     Tool.arrow => ArrowPanel(tools: _tools),
     _ => null,
@@ -171,6 +176,12 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   void _undo() => _document.currentPage.content.undo();
+  void _deleteSelection() =>
+      _selection.deleteFrom(_document.currentPage.content);
+  void _duplicateSelection() => _selection.duplicateIn(
+    _document.currentPage.content,
+    const Offset(24, 24) / _document.currentPage.viewport.scale,
+  );
   void _redo() => _document.currentPage.content.redo();
 
   @override
@@ -199,6 +210,13 @@ class _BoardScreenState extends State<BoardScreen> {
             ): _redo,
             const SingleActivator(LogicalKeyboardKey.keyY, control: true):
                 _redo,
+            const SingleActivator(LogicalKeyboardKey.delete): _deleteSelection,
+            const SingleActivator(LogicalKeyboardKey.backspace):
+                _deleteSelection,
+            const SingleActivator(LogicalKeyboardKey.keyD, control: true):
+                _duplicateSelection,
+            const SingleActivator(LogicalKeyboardKey.keyD, meta: true):
+                _duplicateSelection,
           },
           child: Focus(
             autofocus: true,
@@ -227,6 +245,7 @@ class _BoardScreenState extends State<BoardScreen> {
               viewport: page.viewport,
               tools: _tools,
               onTouched: _closePanels,
+              selection: _selection,
             ),
           ),
         ),
