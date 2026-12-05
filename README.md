@@ -127,3 +127,8 @@ PDF rendering: [pdfrx](https://pub.dev/packages/pdfrx) (PDFium). SVG: [flutter_s
 ## Virus total
 
 Android armv8: https://www.virustotal.com/gui/file/459d13a847d2b1be8e13e7abe56982b450aa2d0d01a1b6f9395548dfcac20e7a?nocache=1
+
+## Trivia
+
+To update an android version you need to uninstall the previous one for now
+Expect bugs alot
