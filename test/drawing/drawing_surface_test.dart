@@ -2,7 +2,7 @@ import 'dart:ui' show Color, Offset, PointerDeviceKind;
 
 import 'package:boarded/drawing/drawing_surface.dart';
 import 'package:boarded/drawing/page_content.dart';
-import 'package:boarded/drawing/stroke.dart';
+import 'package:boarded/drawing/items.dart';
 import 'package:boarded/drawing/zoom_pan.dart';
 import 'package:boarded/tools/tool.dart';
 import 'package:flutter/gestures.dart';
@@ -74,7 +74,7 @@ void main() {
       Offset(140, 120),
       Offset(200, 150),
     ]);
-    final s = r.content.items.single;
+    final s = r.content.items.single as Stroke;
     expect(s.kind, StrokeKind.pen);
     expect(s.color, r.tools.penColor);
     expect(s.points.first, const Offset(100, 100));
@@ -86,7 +86,7 @@ void main() {
     final r = await pumpSurface(tester);
     await tester.tapAt(const Offset(50, 60));
     await tester.pump();
-    expect(r.content.items.single.points, const [Offset(50, 60)]);
+    expect((r.content.items.single as Stroke).points, const [Offset(50, 60)]);
   });
 
   testWidgets(
@@ -95,13 +95,13 @@ void main() {
       final r = await pumpSurface(tester);
       r.tools.choose(Tool.marker);
       await drag(tester, const [Offset(10, 10), Offset(90, 10)]);
-      expect(r.content.items.single.kind, StrokeKind.highlighter);
+      expect((r.content.items.single as Stroke).kind, StrokeKind.highlighter);
       r.tools.choose(Tool.pen);
       await drag(tester, const [
         Offset(10, 50),
         Offset(90, 50),
       ], kind: PointerDeviceKind.stylus);
-      expect(r.content.items.last.pressures, isNotNull);
+      expect((r.content.items.last as Stroke).pressures, isNotNull);
     },
   );
 
@@ -112,7 +112,10 @@ void main() {
     r.viewport.setView(2, const Offset(100, 0));
     await pumpSurface(tester, rig: r);
     await drag(tester, const [Offset(300, 200), Offset(400, 200)]);
-    expect(r.content.items.single.points.first, const Offset(100, 100));
+    expect(
+      (r.content.items.single as Stroke).points.first,
+      const Offset(100, 100),
+    );
   });
 
   testWidgets('two fingers zoom and move without drawing', (tester) async {
@@ -195,7 +198,7 @@ void main() {
       Offset(80, 140),
       Offset(80, 70),
     ]);
-    expect(r.content.items.single.points.first.dy, 400);
+    expect((r.content.items.single as Stroke).points.first.dy, 400);
   });
 
   testWidgets('pixel eraser cuts a stroke in two', (tester) async {

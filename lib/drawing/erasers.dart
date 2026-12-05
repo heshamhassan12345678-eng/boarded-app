@@ -2,23 +2,23 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
 
 import 'geometry.dart';
-import 'stroke.dart';
+import 'items.dart';
 
 // The three erasers from the concept. Each returns the new item list, or the very
 // same list when nothing changed, so a gesture can tell whether it did anything.
 
-/// Part eraser: removes every whole stroke (or shape) the eraser touches while it
-/// moves from [from] to [to].
-List<Stroke> eraseWhole(
-  List<Stroke> items,
+/// Part eraser: removes every whole item (stroke, shape, text, note, picture) the
+/// eraser touches while it moves from [from] to [to].
+List<BoardItem> eraseWhole(
+  List<BoardItem> items,
   Offset from,
   Offset to,
   double radius,
 ) {
-  List<Stroke>? out;
+  List<BoardItem>? out;
   for (var i = 0; i < items.length; i++) {
     final s = items[i];
-    if (_touches(s, from, to, radius)) {
+    if (s.touchedBy(from, to, radius)) {
       out ??= items.sublist(0, i);
     } else {
       out?.add(s);
@@ -27,22 +27,9 @@ List<Stroke> eraseWhole(
   return out ?? items;
 }
 
-bool _touches(Stroke s, Offset from, Offset to, double radius) {
-  final reach = radius + s.width / 2;
-  if (!Rect.fromPoints(from, to).inflate(radius).overlaps(s.bounds)) {
-    return false;
-  }
-  final p = s.points;
-  if (p.length == 1) return distanceToSegment(p.first, from, to) <= reach;
-  for (var i = 1; i < p.length; i++) {
-    if (segmentDistance(p[i - 1], p[i], from, to) <= reach) return true;
-  }
-  return false;
-}
-
-/// Lasso eraser: removes strokes with at least [share] of their length inside the loop.
-List<Stroke> eraseInside(
-  List<Stroke> items,
+/// Lasso eraser: removes items with at least [share] of themselves inside the loop.
+List<BoardItem> eraseInside(
+  List<BoardItem> items,
   List<Offset> lasso, {
   double share = 0.6,
 }) {
@@ -51,10 +38,10 @@ List<Stroke> eraseInside(
   for (final p in lasso) {
     box = box.expandToInclude(Rect.fromPoints(p, p));
   }
-  List<Stroke>? out;
+  List<BoardItem>? out;
   for (var i = 0; i < items.length; i++) {
     final s = items[i];
-    if (box.overlaps(s.bounds) && _shareInside(s, lasso) >= share) {
+    if (box.overlaps(s.bounds) && s.shareInside(lasso) >= share) {
       out ??= items.sublist(0, i);
     } else {
       out?.add(s);
@@ -63,25 +50,19 @@ List<Stroke> eraseInside(
   return out ?? items;
 }
 
-double _shareInside(Stroke s, List<Offset> lasso) {
-  // Sample along the length so a long straight line counts by length, not by its two ends.
-  final (samples, _) = densify(s.points, null, math.max(1.0, s.width / 2));
-  final inside = samples.where((p) => pointInPolygon(p, lasso)).length;
-  return inside / samples.length;
-}
-
-/// Pixel eraser: cuts strokes where the eraser rubs as it moves from [from] to [to].
-/// What is left of a stroke stays as one or more strokes with the same look.
-List<Stroke> eraseAlong(
-  List<Stroke> items,
+/// Pixel eraser: cuts ink strokes where the eraser rubs as it moves from [from] to
+/// [to]; what is left stays as strokes with the same look. Shapes, text, notes and
+/// pictures are left alone (the part eraser removes them).
+List<BoardItem> eraseAlong(
+  List<BoardItem> items,
   Offset from,
   Offset to,
   double radius,
 ) {
-  List<Stroke>? out;
+  List<BoardItem>? out;
   for (var i = 0; i < items.length; i++) {
     final s = items[i];
-    final pieces = _cut(s, from, to, radius);
+    final pieces = s is Stroke ? _cut(s, from, to, radius) : null;
     if (pieces == null) {
       out?.add(s);
     } else {

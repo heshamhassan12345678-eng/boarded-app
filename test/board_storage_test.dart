@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:ui' show Color, Offset;
 
 import 'package:boarded/board/board_document.dart';
-import 'package:boarded/drawing/stroke.dart';
+import 'package:boarded/drawing/items.dart';
 import 'package:boarded/storage/board_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,7 +27,7 @@ void main() {
       expect(back.pageIndex, 1);
       expect(back.pageAt(0).content.items, isEmpty);
       expect(
-        back.currentPage.content.items.single.points.single,
+        (back.currentPage.content.items.single as Stroke).points.single,
         const Offset(5, 5),
       );
       expect(back.currentPage.viewport.scale, 2);

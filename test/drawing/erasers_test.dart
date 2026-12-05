@@ -1,7 +1,7 @@
 import 'dart:ui' show Color, Offset;
 
 import 'package:boarded/drawing/erasers.dart';
-import 'package:boarded/drawing/stroke.dart';
+import 'package:boarded/drawing/items.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Stroke hline(double y, {double x0 = 0, double x1 = 100, double width = 2}) =>
@@ -24,7 +24,7 @@ void main() {
         5,
       );
       expect(out, hasLength(1));
-      expect(out.single.points.first.dy, 50);
+      expect((out.single as Stroke).points.first.dy, 50);
     });
 
     test('counts the stroke width', () {
@@ -62,7 +62,7 @@ void main() {
       final items = [hline(10, x1: 50), hline(80), hline(20, x0: 0, x1: 70)];
       final out = eraseInside(items, lasso);
       // the first is inside, the second outside; the third has 60 of its 70 px inside (86%)
-      expect(out.map((s) => s.points.first.dy), [80]);
+      expect(out.map((s) => (s as Stroke).points.first.dy), [80]);
     });
 
     test('keeps strokes that only cross the loop', () {
@@ -80,8 +80,10 @@ void main() {
         4,
       );
       expect(out, hasLength(2));
-      final left = out.firstWhere((s) => s.points.first.dx == 0);
-      final right = out.firstWhere((s) => s.points.last.dx == 100);
+      final left = out.cast<Stroke>().firstWhere((s) => s.points.first.dx == 0);
+      final right = out.cast<Stroke>().firstWhere(
+        (s) => s.points.last.dx == 100,
+      );
       // gap = eraser radius + half the stroke width on each side of x = 50
       expect(left.points.last.dx, lessThanOrEqualTo(45));
       expect(left.points.last.dx, greaterThan(42));
@@ -96,7 +98,7 @@ void main() {
         const Offset(50, 20),
         4,
       );
-      for (final s in out) {
+      for (final s in out.cast<Stroke>()) {
         expect(s.color, const Color(0xFF000000));
         expect(s.width, 2);
         expect(s.kind, StrokeKind.pen);
@@ -113,7 +115,7 @@ void main() {
         4,
       );
       expect(out, hasLength(1));
-      expect(out.single.points.last.dx, lessThan(94));
+      expect((out.single as Stroke).points.last.dx, lessThan(94));
     });
 
     test(

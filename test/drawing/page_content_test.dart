@@ -1,7 +1,7 @@
 import 'dart:ui' show Color, Offset;
 
 import 'package:boarded/drawing/page_content.dart';
-import 'package:boarded/drawing/stroke.dart';
+import 'package:boarded/drawing/items.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Stroke line(double y) => Stroke(
@@ -32,7 +32,7 @@ void main() {
       ..undo()
       ..add(line(2));
     expect(page.canRedo, isFalse);
-    expect(page.items.single.points.first.dy, 2);
+    expect((page.items.single as Stroke).points.first.dy, 2);
   });
 
   test('a gesture previews many times but is one undo step', () {

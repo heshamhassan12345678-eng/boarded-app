@@ -275,10 +275,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1200));
     expect(store.saves, 1);
     final pages = store.saved!['pages'] as List;
-    expect((pages.single as Map)['strokes'], hasLength(1));
+    expect((pages.single as Map)['items'], hasLength(1));
   });
 
-  testWidgets('opens the saved board where it was left', (tester) async {
+  testWidgets('opens the saved board where it was left (a 0.2.0 file)', (
+    tester,
+  ) async {
     final saved = MemoryBoardStore({
       'format': 'boarded-board',
       'version': 1,

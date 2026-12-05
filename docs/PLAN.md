@@ -29,7 +29,7 @@ Every control in the annotated sketch, with what it does:
 | Text | Settings bar: font (Inter), size (16), colour, bold, italic, underline, strikethrough | M4 |
 | Shapes | "Choose shape to add": 12 flat shapes + "All shapes", **plus 3D shapes**: cube, cuboid, cylinder, cone, sphere, pyramid, triangular prism, drawn as line drawings with dashed hidden edges, the way they are drawn in maths class | M4 (flat), M5 (3D) |
 | Arrow | Settings: thickness (100%), tip (2 styles), colour | M4 |
-| More (9 dots) | A few extra tools, **including a calculator**. Every icon is plain white like the rest of the toolbar (not the coloured calculator art) | M4 |
+| More (now **3 dots**) | Scientific calculator, timer, stopwatch, sticky notes, insert image, random name picker, dice. Plain white icons | M4 |
 | Zoom (bottom left) | "Shows how much you are zoomed in or out" | **M2** shows 100%; live from M3 |
 | Undo / redo (bottom left) | "Undo or redo action" | **M2** buttons; history from M3 |
 | Page switcher (bottom right) | "If no page before does nothing; if no page after makes a new one" | **M2** done and tested |
@@ -116,6 +116,8 @@ Each milestone ends with green CI and installable builds for all six platforms.
 - **App icon**: no design yet. The Flutter placeholder stays until there is one (M7).
 - **Repository**: public, so GitHub Actions builds cost nothing.
 - **Split screen** (2026-12-05): a draggable divider; the toolbar and every tool work on both the board and the PDF side.
+- **More menu** (2026-12-05): 3-dot icon; calculator (scientific), timer, stopwatch, sticky notes, insert image, random name picker, dice.
+- **Text languages** (2026-12-05): English, Arabic and more. The app ships Inter (Latin, Greek, Cyrillic) and Noto Sans Arabic (right-to-left typing); other scripts use the device's own fonts.
 - **Name**: the app is called **Boarded**. **Icon**: your design, cleaned up and fitted for every platform (`design/icon/`).
 
 ## 6. Risks

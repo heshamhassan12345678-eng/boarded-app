@@ -9,8 +9,9 @@ import '../tools/tool.dart';
 import 'erasers.dart';
 import 'geometry.dart';
 import 'page_content.dart';
-import 'stroke.dart';
-import 'stroke_painter.dart';
+import 'items.dart';
+import 'image_library.dart';
+import 'item_painter.dart';
 import 'zoom_pan.dart';
 
 /// A page you can draw on: pen, highlighter, the three erasers, and moving and
@@ -31,12 +32,16 @@ class DrawingSurface extends StatefulWidget {
     required this.content,
     required this.viewport,
     required this.tools,
+    this.images,
     this.onTouched,
   });
 
   final PageContent content;
   final ZoomPan viewport;
   final ToolController tools;
+
+  /// Pictures on the page; null when the page has none to show.
+  final ImageLibrary? images;
 
   /// Called when a pointer goes down on the surface (e.g. to close open panels).
   final VoidCallback? onTouched;
@@ -221,7 +226,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
         children: [
           RepaintBoundary(
             child: CustomPaint(
-              painter: _InkPainter(widget.content, _view, _ink),
+              painter: _InkPainter(widget.content, _view, _ink, widget.images),
             ),
           ),
           RepaintBoundary(
@@ -261,7 +266,7 @@ class _StrokeAction extends _Action {
   void start(Offset screen, double pressure) {
     points.add(s._view.toPage(screen));
     pressures.add(pressure);
-    s._live.show(stroke: _stroke(points, withPressure ? pressures : null));
+    s._live.show(item: _stroke(points, withPressure ? pressures : null));
   }
 
   @override
@@ -272,7 +277,7 @@ class _StrokeAction extends _Action {
     }
     points.add(p);
     pressures.add(pressure);
-    s._live.show(stroke: _stroke(points, withPressure ? pressures : null));
+    s._live.show(item: _stroke(points, withPressure ? pressures : null));
   }
 
   @override
@@ -296,7 +301,7 @@ class _EraseAction extends _Action {
 
   final _DrawingSurfaceState s;
   final EraserMode mode;
-  final List<Stroke> before;
+  final List<BoardItem> before;
   Offset? _last;
   final List<Offset> _lasso = [];
 
@@ -395,18 +400,18 @@ class _Pinch {
 
 /// What is being drawn right now (not yet on the page).
 class _Live extends ChangeNotifier {
-  Stroke? stroke;
+  BoardItem? item;
   Offset? eraserAt;
   double eraserRadius = 0;
   List<Offset> lasso = const [];
 
   void show({
-    Stroke? stroke,
+    BoardItem? item,
     Offset? eraserAt,
     double eraserRadius = 0,
     List<Offset> lasso = const [],
   }) {
-    this.stroke = stroke;
+    this.item = item;
     this.eraserAt = eraserAt;
     this.eraserRadius = eraserRadius;
     this.lasso = lasso;
@@ -422,20 +427,25 @@ class _InkCache {
   int _revision = -1;
   ui.Picture? _picture;
 
-  ui.Picture pictureFor(PageContent content) {
+  int _imagesVersion = -1;
+
+  ui.Picture pictureFor(PageContent content, ImageLibrary? images) {
+    final imagesVersion = images?.version ?? 0;
     if (_picture != null &&
         identical(content, _content) &&
-        content.revision == _revision) {
+        content.revision == _revision &&
+        imagesVersion == _imagesVersion) {
       return _picture!;
     }
     _picture?.dispose();
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    for (final s in content.items) {
-      paintStroke(canvas, s);
+    for (final item in content.items) {
+      paintItem(canvas, item, images: images);
     }
     _content = content;
     _revision = content.revision;
+    _imagesVersion = imagesVersion;
     return _picture = recorder.endRecording();
   }
 
@@ -443,12 +453,13 @@ class _InkCache {
 }
 
 class _InkPainter extends CustomPainter {
-  _InkPainter(this.content, this.view, this.cache)
-    : super(repaint: Listenable.merge([content, view]));
+  _InkPainter(this.content, this.view, this.cache, this.images)
+    : super(repaint: Listenable.merge([content, view, ?images]));
 
   final PageContent content;
   final ZoomPan view;
   final _InkCache cache;
+  final ImageLibrary? images;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -456,7 +467,7 @@ class _InkPainter extends CustomPainter {
       ..save()
       ..translate(view.offset.dx, view.offset.dy)
       ..scale(view.scale)
-      ..drawPicture(cache.pictureFor(content))
+      ..drawPicture(cache.pictureFor(content, images))
       ..restore();
   }
 
@@ -474,13 +485,13 @@ class _LivePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final stroke = live.stroke;
-    if (stroke != null) {
+    final item = live.item;
+    if (item != null) {
       canvas
         ..save()
         ..translate(view.offset.dx, view.offset.dy)
         ..scale(view.scale);
-      paintStroke(canvas, stroke);
+      paintItem(canvas, item);
       canvas.restore();
     }
     final at = live.eraserAt;

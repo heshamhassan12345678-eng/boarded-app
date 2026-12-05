@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import '../tools/palette.dart';
-import 'stroke.dart';
+import 'items.dart';
 
 // How strokes look. Each stroke's Path is built once and cached (strokes are
 // immutable), so redrawing a page only replays paths.

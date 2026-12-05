@@ -3,7 +3,7 @@ import 'dart:ui' show Offset;
 import 'package:flutter/foundation.dart';
 
 import '../drawing/page_content.dart';
-import '../drawing/stroke.dart';
+import '../drawing/items.dart';
 import '../drawing/zoom_pan.dart';
 
 /// One page of the board: what is drawn on it and how far it is zoomed and moved.
@@ -21,12 +21,13 @@ class BoardPage {
       'x': viewport.offset.dx,
       'y': viewport.offset.dy,
     },
-    'strokes': [for (final s in content.items) s.toJson()],
+    'items': [for (final item in content.items) item.toJson()],
   };
 
   factory BoardPage.fromJson(Map<String, dynamic> json) {
-    final view = json['view'], strokes = json['strokes'];
-    if (view is! Map || strokes is! List) {
+    // Version 1 (0.1–0.2) kept only ink, under "strokes".
+    final view = json['view'], items = json['items'] ?? json['strokes'];
+    if (view is! Map || items is! List) {
       throw FormatException('not a page: $json');
     }
     final scale = view['scale'], x = view['x'], y = view['y'];
@@ -35,8 +36,8 @@ class BoardPage {
     }
     return BoardPage(
       content: PageContent([
-        for (final s in strokes)
-          Stroke.fromJson(Map<String, dynamic>.from(s as Map)),
+        for (final i in items)
+          BoardItem.fromJson(Map<String, dynamic>.from(i as Map)),
       ]),
       viewport: ZoomPan(
         scale: scale.toDouble(),
@@ -70,7 +71,9 @@ class BoardDocument extends ChangeNotifier {
   }
 
   static const String format = 'boarded-board';
-  static const int version = 1;
+
+  /// 2: pages hold all kinds of items ("items"); 1: only ink ("strokes").
+  static const int version = 2;
 
   final List<BoardPage> _pages;
   int _index;

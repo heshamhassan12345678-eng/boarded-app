@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' show Color, Offset, Rect;
 
-import 'package:boarded/drawing/stroke.dart';
+import 'package:boarded/drawing/items.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
