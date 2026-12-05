@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import '../tools/palette.dart';
 import 'items.dart';
 
 // How strokes look. Each stroke's Path is built once and cached (strokes are
@@ -13,9 +12,7 @@ final Expando<Path> _paths = Expando<Path>('stroke paths');
 void paintStroke(Canvas canvas, Stroke s) {
   final paint = Paint()
     ..isAntiAlias = true
-    ..color = s.kind == StrokeKind.highlighter
-        ? s.color.withValues(alpha: highlighterOpacity)
-        : s.color;
+    ..color = s.color;
   if (s.points.length == 1) {
     final w = _widthAt(s, 0);
     canvas.drawCircle(s.points.first, w / 2, paint);

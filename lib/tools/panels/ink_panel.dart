@@ -7,19 +7,11 @@ import 'panel_parts.dart';
 
 /// Pen and marker settings (concept: "Standard colors", "Custom colors", "Weight").
 class InkPanel extends StatelessWidget {
-  const InkPanel({
-    super.key,
-    required this.tool,
-    required this.tools,
-    required this.onEyedropper,
-  });
+  const InkPanel({super.key, required this.tool, required this.tools});
 
   /// [Tool.pen] or [Tool.marker].
   final Tool tool;
   final ToolController tools;
-
-  /// The eyedropper was chosen: close the panel and wait for a tap on the board.
-  final VoidCallback onEyedropper;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -39,8 +31,11 @@ class InkPanel extends StatelessWidget {
                 Swatch(
                   key: ValueKey('${tool.name}-colour-$i'),
                   colour: standard[i],
-                  chosen: standard[i] == current,
-                  onTap: () => tools.setColourOf(tool, standard[i]),
+                  chosen: standard[i] == current.withValues(alpha: 1),
+                  onTap: () => tools.setColourOf(
+                    tool,
+                    standard[i].withValues(alpha: current.a),
+                  ),
                 ),
             ],
           ),
@@ -54,11 +49,14 @@ class InkPanel extends StatelessWidget {
                 icon: 'add',
                 tooltip: 'New color',
                 onTap: () async {
-                  final colour = await pickColour(context, current);
+                  final colour = await pickColour(
+                    context,
+                    current.withValues(alpha: 1),
+                  );
                   if (colour == null) return;
                   tools
                     ..addCustomColour(colour)
-                    ..setColourOf(tool, colour);
+                    ..setColourOf(tool, colour.withValues(alpha: current.a));
                 },
               ),
               SquareIconButton(
@@ -66,16 +64,24 @@ class InkPanel extends StatelessWidget {
                 icon: 'eyedropper',
                 tooltip: 'Pick a color from the board',
                 onTap: () {
-                  tools.eyedropperFor = tool;
-                  onEyedropper();
+                  tools.startEyedropper(
+                    (c) => tools.setColourOf(
+                      tool,
+                      c.withValues(alpha: tools.colourOf(tool).a),
+                    ),
+                  );
                 },
               ),
               for (var i = 0; i < tools.customColours.length; i++)
                 Swatch(
                   key: ValueKey('custom-colour-$i'),
                   colour: tools.customColours[i],
-                  chosen: tools.customColours[i] == current,
-                  onTap: () => tools.setColourOf(tool, tools.customColours[i]),
+                  chosen:
+                      tools.customColours[i] == current.withValues(alpha: 1),
+                  onTap: () => tools.setColourOf(
+                    tool,
+                    tools.customColours[i].withValues(alpha: current.a),
+                  ),
                 ),
             ],
           ),
@@ -92,6 +98,16 @@ class InkPanel extends StatelessWidget {
             valueLabel:
                 '${(pen ? tools.penWidth : tools.markerWidth).round()} px',
             onChanged: (v) => pen ? tools.penWidth = v : tools.markerWidth = v,
+          ),
+          const PanelLabel('Opacity', top: 14),
+          PanelSlider(
+            key: ValueKey('${tool.name}-opacity'),
+            value: current.a * 100,
+            min: 5,
+            max: 100,
+            valueLabel: '${(current.a * 100).round()}%',
+            onChanged: (v) =>
+                tools.setColourOf(tool, current.withValues(alpha: v / 100)),
           ),
         ],
       );

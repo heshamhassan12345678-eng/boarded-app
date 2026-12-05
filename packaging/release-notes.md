@@ -1,4 +1,4 @@
-**Early beta 0.3.1.** The pixel eraser now rubs out shapes and arrows as well as pen and highlighter (text, sticky notes and pictures stay whole), the lasso cuts out exactly what you circle, and the pen, highlighter, eraser and ruler have their original coloured look again. Everything from 0.3.0 is still here: colours, select, shapes, arrows, text (English, Arabic and more), the 3-dot menu (calculator, timer, stopwatch, sticky notes, pictures, random names, dice), and on computers full screen, one copy at a time and a red Exit button.
+**Early beta 0.3.2.** 73 shapes in folding groups (basic, flowchart, callouts, equations, quadrant chart, containers, connectors); shape line colour, weight, dashed or dotted lines and fill colour; arrow tips for each end; sticky note colours; every colour can be picked from the board and made see-through; a Style button changes what is selected. The hand tool is gone (move the board with two fingers or the mouse). Boards saved by 0.3.2 do not open in older versions.
 
 ### Which file do I download?
 

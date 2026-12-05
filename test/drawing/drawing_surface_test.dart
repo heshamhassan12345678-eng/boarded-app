@@ -212,23 +212,24 @@ void main() {
     expect(r.content.items, hasLength(2));
   });
 
-  testWidgets('hand tool and right mouse button move the board', (
-    tester,
-  ) async {
-    final r = await pumpSurface(tester);
-    r.tools.choose(Tool.hand);
-    await drag(tester, const [Offset(100, 100), Offset(130, 110)]);
-    expect(r.viewport.offset, const Offset(30, 10));
-    r.tools.choose(Tool.pen);
-    await drag(
-      tester,
-      const [Offset(100, 100), Offset(90, 100)],
-      kind: PointerDeviceKind.mouse,
-      buttons: kSecondaryMouseButton,
-    );
-    expect(r.viewport.offset, const Offset(20, 10));
-    expect(r.content.items, isEmpty);
-  });
+  testWidgets(
+    'a tool still to come and the right mouse button move the board',
+    (tester) async {
+      final r = await pumpSurface(tester);
+      r.tools.choose(Tool.ruler);
+      await drag(tester, const [Offset(100, 100), Offset(130, 110)]);
+      expect(r.viewport.offset, const Offset(30, 10));
+      r.tools.choose(Tool.pen);
+      await drag(
+        tester,
+        const [Offset(100, 100), Offset(90, 100)],
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      expect(r.viewport.offset, const Offset(20, 10));
+      expect(r.content.items, isEmpty);
+    },
+  );
 
   testWidgets('mouse wheel scrolls; with Ctrl it zooms', (tester) async {
     final r = await pumpSurface(tester);

@@ -8,7 +8,6 @@ import 'palette.dart';
 /// The tools on the left toolbar, top to bottom as in the concept.
 enum Tool {
   select('Select'),
-  hand('Hand'),
   pen('Pen'),
   marker('Marker'),
   eraser('Eraser'),
@@ -24,7 +23,6 @@ enum Tool {
 
   /// Built so far; the others say when they arrive (see docs/PLAN.md).
   bool get ready => switch (this) {
-    Tool.hand ||
     Tool.select ||
     Tool.text ||
     Tool.pen ||
@@ -49,51 +47,170 @@ enum EraserMode {
   final String detail;
 }
 
-/// What the shapes tool draws: the concept's grid of 12, then "All shapes".
-/// Lines and arrows become [LineItem]s, everything else [ShapeItem]s.
+/// The groups of the shape panel; each can be folded away.
+enum ShapeGroup {
+  basic('Basic shapes'),
+  flowchart('Flowchart'),
+  callouts('Callouts'),
+  equations('Equations'),
+  quadrant('Quadrant chart'),
+  containers('Containers'),
+  connectors('Connectors');
+
+  const ShapeGroup(this.label);
+
+  final String label;
+}
+
+/// What the shapes tool draws, group by group. Lines and arrows (connectors)
+/// become [LineItem]s, everything else [ShapeItem]s. A few entries reuse a shape
+/// under the name a flowchart or container uses for it.
 enum ShapeTool {
+  // Basic shapes
   rectangle(ShapeKind.rectangle),
-  diamond(ShapeKind.diamond),
   ellipse(ShapeKind.ellipse),
+  diamond(ShapeKind.diamond),
   parallelogram(ShapeKind.parallelogram),
   triangle(ShapeKind.triangle),
-  star(ShapeKind.star),
-  heart(ShapeKind.heart),
+  hexagon(ShapeKind.hexagon),
   cloud(ShapeKind.cloud),
-  line.connector('Line'),
-  arrow.connector('Arrow', endTip: true),
-  curvedArrow.connector('Curved arrow', endTip: true, curve: 0.25),
+  doubleArrow(ShapeKind.doubleArrow),
   blockArrow(ShapeKind.blockArrow),
+  leftArrow(ShapeKind.leftArrow),
+  octagon(ShapeKind.octagon),
+  star(ShapeKind.star),
+  pentagon(ShapeKind.pentagon),
+  heart(ShapeKind.heart),
+  decagon(ShapeKind.decagon),
+  cube(ShapeKind.cube),
+  cross(ShapeKind.cross),
+  trapezoid(ShapeKind.trapezoid),
+  leftBrace(ShapeKind.leftBrace),
+  rightBrace(ShapeKind.rightBrace),
   roundedRectangle(ShapeKind.roundedRectangle),
   rightTriangle(ShapeKind.rightTriangle),
-  trapezoid(ShapeKind.trapezoid),
-  pentagon(ShapeKind.pentagon),
-  hexagon(ShapeKind.hexagon),
-  octagon(ShapeKind.octagon),
-  cross(ShapeKind.cross),
-  speechBubble(ShapeKind.speechBubble);
+  // Flowchart
+  process(ShapeKind.rectangle, group: ShapeGroup.flowchart, label: 'Process'),
+  decision(ShapeKind.diamond, group: ShapeGroup.flowchart, label: 'Decision'),
+  data(ShapeKind.parallelogram, group: ShapeGroup.flowchart, label: 'Data'),
+  database(ShapeKind.cylinder, group: ShapeGroup.flowchart),
+  delay(ShapeKind.delay, group: ShapeGroup.flowchart),
+  storedData(ShapeKind.storedData, group: ShapeGroup.flowchart),
+  document(ShapeKind.document, group: ShapeGroup.flowchart),
+  manualInput(ShapeKind.manualInput, group: ShapeGroup.flowchart),
+  merge(ShapeKind.merge, group: ShapeGroup.flowchart),
+  documents(ShapeKind.multipleDocuments, group: ShapeGroup.flowchart),
+  offPage(ShapeKind.offPage, group: ShapeGroup.flowchart),
+  predefinedProcess(ShapeKind.predefinedProcess, group: ShapeGroup.flowchart),
+  preparation(
+    ShapeKind.hexagon,
+    group: ShapeGroup.flowchart,
+    label: 'Preparation',
+  ),
+  terminator(ShapeKind.terminator, group: ShapeGroup.flowchart),
+  orJunction(ShapeKind.orJunction, group: ShapeGroup.flowchart),
+  summingJunction(ShapeKind.summingJunction, group: ShapeGroup.flowchart),
+  manualOperation(ShapeKind.manualOperation, group: ShapeGroup.flowchart),
+  card(ShapeKind.card, group: ShapeGroup.flowchart),
+  directAccess(ShapeKind.directAccess, group: ShapeGroup.flowchart),
+  internalStorage(ShapeKind.internalStorage, group: ShapeGroup.flowchart),
+  display(ShapeKind.display, group: ShapeGroup.flowchart),
+  loopLimit(ShapeKind.loopLimit, group: ShapeGroup.flowchart),
+  collate(ShapeKind.collate, group: ShapeGroup.flowchart),
+  tableRows(ShapeKind.tableRows, group: ShapeGroup.flowchart),
+  tableColumns(ShapeKind.tableColumns, group: ShapeGroup.flowchart),
+  // Callouts
+  rectangleCallout(ShapeKind.rectangleCallout, group: ShapeGroup.callouts),
+  ovalCallout(ShapeKind.ovalCallout, group: ShapeGroup.callouts),
+  cloudCallout(ShapeKind.cloudCallout, group: ShapeGroup.callouts),
+  speechBubble(ShapeKind.speechBubble, group: ShapeGroup.callouts),
+  burstCallout(ShapeKind.burstCallout, group: ShapeGroup.callouts),
+  // Equations
+  plus(ShapeKind.cross, group: ShapeGroup.equations),
+  minus(ShapeKind.minus, group: ShapeGroup.equations),
+  times(ShapeKind.multiply, group: ShapeGroup.equations),
+  divide(ShapeKind.divide, group: ShapeGroup.equations),
+  equals(ShapeKind.equals, group: ShapeGroup.equations),
+  notEqual(ShapeKind.notEqual, group: ShapeGroup.equations),
+  // Quadrant chart
+  quadrant(ShapeKind.quadrant, group: ShapeGroup.quadrant),
+  axes(ShapeKind.axes, group: ShapeGroup.quadrant),
+  dot(ShapeKind.ellipse, group: ShapeGroup.quadrant, label: 'Dot', solid: true),
+  // Containers
+  container(
+    ShapeKind.rectangle,
+    group: ShapeGroup.containers,
+    label: 'Container',
+  ),
+  containerEllipse(
+    ShapeKind.ellipse,
+    group: ShapeGroup.containers,
+    label: 'Oval container',
+  ),
+  dashedContainer(
+    ShapeKind.rectangle,
+    group: ShapeGroup.containers,
+    label: 'Dashed container',
+    lineStyle: LineStyle.dashed,
+  ),
+  dashedEllipse(
+    ShapeKind.ellipse,
+    group: ShapeGroup.containers,
+    label: 'Dashed oval',
+    lineStyle: LineStyle.dashed,
+  ),
+  lane(ShapeKind.swimlane, group: ShapeGroup.containers),
+  frame(ShapeKind.frame, group: ShapeGroup.containers),
+  frameAngled(ShapeKind.frameAngled, group: ShapeGroup.containers),
+  fragment(ShapeKind.fragment, group: ShapeGroup.containers),
+  // Connectors
+  line.connector('Line'),
+  arrow.connector('Arrow', end: TipStyle.triangle),
+  curvedArrow.connector('Curved arrow', end: TipStyle.triangle, curve: 0.25),
+  elbowArrow.connector('Elbow arrow', end: TipStyle.triangle, elbow: true);
 
-  const ShapeTool(ShapeKind this.kind)
-    : _label = null,
-      endTip = false,
-      curve = 0;
+  const ShapeTool(
+    ShapeKind this.kind, {
+    this.group = ShapeGroup.basic,
+    String? label,
+    this.lineStyle,
+    this.solid = false,
+  }) : _label = label, // ignore: prefer_initializing_formals (private)
+       end = TipStyle.none,
+       curve = 0,
+       elbow = false;
   const ShapeTool.connector(
     String this._label, {
-    this.endTip = false,
+    this.end = TipStyle.none,
     this.curve = 0,
-  }) : kind = null;
+    this.elbow = false,
+  }) : kind = null,
+       group = ShapeGroup.connectors,
+       lineStyle = null,
+       solid = false;
 
-  /// The closed shape, or null for lines and arrows.
+  /// The shape, or null for lines and arrows.
   final ShapeKind? kind;
+  final ShapeGroup group;
   final String? _label;
-  final bool endTip;
+
+  /// A line style this entry always uses (the dashed containers).
+  final LineStyle? lineStyle;
+
+  /// Filled solid with the line colour (the quadrant chart's dot).
+  final bool solid;
+
+  /// Connectors: the tip at the end, the bend, and elbow steps.
+  final TipStyle end;
   final double curve;
+  final bool elbow;
 
   String get label => _label ?? kind!.label;
 
-  /// The first 12, shown in the panel; the rest appear under "All shapes".
-  static List<ShapeTool> get grid => values.sublist(0, 12);
-  static List<ShapeTool> get more => values.sublist(12);
+  static List<ShapeTool> inGroup(ShapeGroup group) => [
+    for (final s in values)
+      if (s.group == group) s,
+  ];
 }
 
 /// Select tool modes (concept: "Choose from lasso select or part select").
@@ -110,8 +227,8 @@ enum SelectMode {
 class ToolController extends ChangeNotifier {
   ToolController({
     this._penColor = defaultPenColour,
-    this._markerColor = defaultHighlighterColour,
-  });
+    Color markerColor = defaultHighlighterColour,
+  }) : _markerColor = markerColor.withValues(alpha: highlighterOpacity);
 
   /// The pen is ready when the app opens, so a teacher can write straight away.
   Tool _tool = Tool.pen;
@@ -122,17 +239,40 @@ class ToolController extends ChangeNotifier {
   EraserMode _eraserMode = EraserMode.part;
   final List<Color> _customColours = [...penCustomDefaults];
   ShapeTool _shape = ShapeTool.rectangle;
+  Color _shapeColor = const Color(0xFF000000);
+  double _shapeWidth = 3;
+  LineStyle _shapeLine = LineStyle.solid;
   bool _shapeFilled = false;
+  Color _shapeFillColor = const Color(0x401E88E5);
+  final Set<ShapeGroup> _openShapeGroups = {ShapeGroup.basic};
   double _arrowWidth = 4;
-  bool _arrowBothEnds = false;
+  TipStyle _arrowStart = TipStyle.none;
+  TipStyle _arrowEnd = TipStyle.triangle;
+  LineStyle _arrowLine = LineStyle.solid;
   Color _arrowColor = const Color(0xFFE53935);
+  Color _noteColor = NoteItem.colours.first;
   TextItemStyle _textStyle = const TextItemStyle(size: 28);
   SelectMode _selectMode = SelectMode.part;
-  Tool? _eyedropperFor;
+  ValueChanged<Color>? _eyedropper;
 
   static const double minPenWidth = 1, maxPenWidth = 20;
   static const double minMarkerWidth = 8, maxMarkerWidth = 60;
   static const double minArrowWidth = 1, maxArrowWidth = 20;
+  static const double minShapeWidth = 1, maxShapeWidth = 20;
+
+  /// Colours offered for shape lines and fills, arrows and restyling.
+  static const List<Color> styleColours = [
+    Color(0xFF000000),
+    Color(0xFF757575),
+    Color(0xFFE53935),
+    Color(0xFFFB8C00),
+    Color(0xFFFDD835),
+    Color(0xFF43A047),
+    Color(0xFF1E88E5),
+    Color(0xFF8E24AA),
+    Color(0xFF6D4C41),
+    Color(0xFFFFFFFF),
+  ];
   static const int maxCustomColours = 8;
 
   /// The arrow panel's colours (concept: red, blue, green, and more).
@@ -179,15 +319,38 @@ class ToolController extends ChangeNotifier {
   EraserMode get eraserMode => _eraserMode;
   List<Color> get customColours => List.unmodifiable(_customColours);
   ShapeTool get shape => _shape;
+  Color get shapeColor => _shapeColor;
+  double get shapeWidth => _shapeWidth;
+  LineStyle get shapeLine => _shapeLine;
   bool get shapeFilled => _shapeFilled;
+
+  /// The fill colour, with its opacity.
+  Color get shapeFillColor => _shapeFillColor;
+
+  /// The fill new shapes get, or null for none.
+  Color? get shapeFill => _shapeFilled ? _shapeFillColor : null;
+
+  /// The shape panel's open groups (Basic shapes at first).
+  Set<ShapeGroup> get openShapeGroups => Set.unmodifiable(_openShapeGroups);
   double get arrowWidth => _arrowWidth;
-  bool get arrowBothEnds => _arrowBothEnds;
+  TipStyle get arrowStart => _arrowStart;
+  TipStyle get arrowEnd => _arrowEnd;
+  LineStyle get arrowLine => _arrowLine;
   Color get arrowColor => _arrowColor;
+  Color get noteColor => _noteColor;
   TextItemStyle get textStyle => _textStyle;
   SelectMode get selectMode => _selectMode;
 
-  /// Waiting for a tap on the board to pick the colour for this tool's ink.
-  Tool? get eyedropperFor => _eyedropperFor;
+  /// Waiting for a tap on the board: the colour found there goes to this.
+  ValueChanged<Color>? get eyedropper => _eyedropper;
+
+  /// Picks the next colour from the board for [apply] (it gets the colour
+  /// without opacity; callers keep their own).
+  void startEyedropper(ValueChanged<Color> apply) =>
+      _set(() => _eyedropper = apply);
+
+  void cancelEyedropper() =>
+      _eyedropper == null ? null : _set(() => _eyedropper = null);
 
   void _set(void Function() change) {
     change();
@@ -198,7 +361,7 @@ class ToolController extends ChangeNotifier {
     if (tool == _tool) return;
     _set(() {
       _tool = tool;
-      _eyedropperFor = null;
+      _eyedropper = null;
     });
   }
 
@@ -212,14 +375,27 @@ class ToolController extends ChangeNotifier {
   set eraserMode(EraserMode v) =>
       v == _eraserMode ? null : _set(() => _eraserMode = v);
   set shape(ShapeTool v) => _set(() => _shape = v);
+  set shapeColor(Color v) => _set(() => _shapeColor = v);
+  set shapeWidth(double v) =>
+      _set(() => _shapeWidth = v.clamp(minShapeWidth, maxShapeWidth));
+  set shapeLine(LineStyle v) => _set(() => _shapeLine = v);
   set shapeFilled(bool v) => _set(() => _shapeFilled = v);
+  set shapeFillColor(Color v) => _set(() {
+    _shapeFillColor = v;
+    _shapeFilled = true;
+  });
+  void toggleShapeGroup(ShapeGroup group) => _set(() {
+    if (!_openShapeGroups.remove(group)) _openShapeGroups.add(group);
+  });
   set arrowWidth(double v) =>
       _set(() => _arrowWidth = v.clamp(minArrowWidth, maxArrowWidth));
-  set arrowBothEnds(bool v) => _set(() => _arrowBothEnds = v);
+  set arrowStart(TipStyle v) => _set(() => _arrowStart = v);
+  set arrowEnd(TipStyle v) => _set(() => _arrowEnd = v);
+  set arrowLine(LineStyle v) => _set(() => _arrowLine = v);
   set arrowColor(Color v) => _set(() => _arrowColor = v);
+  set noteColor(Color v) => _set(() => _noteColor = v);
   set textStyle(TextItemStyle v) => _set(() => _textStyle = v);
   set selectMode(SelectMode v) => _set(() => _selectMode = v);
-  set eyedropperFor(Tool? v) => _set(() => _eyedropperFor = v);
 
   /// The ink colour of [tool] (pen, marker, arrow, shapes and text use the pen's).
   Color colourOf(Tool tool) => switch (tool) {

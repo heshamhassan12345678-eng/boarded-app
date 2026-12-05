@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1 (assets), M2 (app shell + builds), M3 (drawing) and M4 (tools) are done.** Geometry tools and 3D shapes (M5) are next. Answers to the open questions are in section 5.
+Status: **M1 (assets), M2 (app shell + builds), M3 (drawing), M4 (tools) and your pre-M5 requests are done.** Geometry tools and 3D shapes (M5) are next. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -88,6 +88,7 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | M2 ✅ | App shell + builds | Concept layout, page rules, tool choice + tint, actions menu. 24 tests. CI + build workflow for 6 platforms |
 | M3 ✅ | Drawing | Pen (pressure), marker, 3 erasers, undo/redo (pills and Ctrl/Cmd+Z), two-finger zoom/pan with live zoom %, mouse wheel and trackpad, pages keep their content, autosave with crash-safe writes. Built as one reusable surface so PDF pages and split screen use the same tools. 82 tests |
 | M4 ✅ | Tools | Pen and highlighter panels (24 + 6 colours, custom colours, eyedropper, weight); select (tap, box, lasso) with move, resize, duplicate, delete; 20 flat shapes with fill; arrows (weight, one or both ends, colour); text (Inter / Noto Sans Arabic, right-to-left, size, colour, B I U S); 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, insert image, random name picker, dice. Computers: one copy at a time, full screen, red Exit. Smoother white icons. 142 tests |
+| M4+ ✅ | Before M5 (your requests, 0.3.1–0.3.2) | Pixel eraser cuts shapes and arrows; lasso cuts out what it circles; original coloured tool art; hand tool removed; 73 shapes in 7 folding groups; shape line colour, weight, solid/dashed/dotted, fill colour; arrow tips per end (none, open, triangle, dot, diamond, bar); sticky note colours; every colour with an eyedropper and opacity; a Style button that restyles what is selected. 172 tests |
 | M5 | Geometry | Ruler you can draw along, protractor, set square, compass; 3D shapes (resizable, dashed hidden edges) |
 | M6 | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
 | M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, page backgrounds (plain/grid/lines), settings (including drawing with fingers after a stylus), tested on a tablet |
@@ -141,6 +142,18 @@ Each milestone ends with green CI and installable builds for all six platforms.
 - **Lasso select** (2026-12-05): chooses exactly what is inside the loop; lines, shapes and arrows crossing it are cut
   there. Text, notes and pictures move whole when mostly inside. Selecting by tapping or dragging a box still picks
   whole things. A cut is undone together with the first change to it, and put back if you let go without changing it.
+- **Hand tool** (2026-12-05): removed from the toolbar. The board moves with two fingers, the mouse wheel or the
+  right mouse button.
+- **Shapes** (2026-12-05): every group from your Zoom screenshots except UML, BPMN and entity relationship: basic
+  shapes, flowchart, callouts, equations, quadrant chart, containers and connectors (73 in all, drawn by Boarded, not
+  copied). The panel has Shapes and Style tabs; groups fold, Basic shapes is open at first.
+- **Styles** (2026-12-05): shapes have their own line colour, weight, solid / dashed / dotted line and fill colour;
+  arrows have a tip for each end (none, open arrow, triangle, dot, diamond, bar) and a line style; sticky notes have
+  8 colours (chosen while typing) and any other colour.
+- **Every colour** (2026-12-05): pen, highlighter, shape lines and fills, arrows, text and sticky notes can take a
+  colour picked from the board (eyedropper) and have their opacity set (5–100%). Selected things change through the
+  **Style** button on the selection bar. Boards are now format 3 (colours carry their opacity); older boards open
+  unchanged, and older versions of the app will not open new boards.
 - **Independent installer** (2026-12-05): wanted for a next step (M8). To agree before building: one installer that
   picks the right version for the computer, an offline installer, automatic updates, or something else.
 

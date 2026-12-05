@@ -48,13 +48,19 @@ class Toolbar extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _iconTool(Tool.select, 'select'),
-                _iconTool(Tool.hand, 'hand'),
                 const _Rule(),
-                _artTool(Tool.pen, 'pen', ToolTint(tools.penColor, penShading)),
+                _artTool(
+                  Tool.pen,
+                  'pen',
+                  ToolTint(tools.penColor.withValues(alpha: 1), penShading),
+                ),
                 _artTool(
                   Tool.marker,
                   'marker',
-                  ToolTint(tools.markerColor, markerShading),
+                  ToolTint(
+                    tools.markerColor.withValues(alpha: 1),
+                    markerShading,
+                  ),
                 ),
                 _artTool(Tool.eraser, 'eraser', null),
                 _artTool(Tool.ruler, 'ruler', null),

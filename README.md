@@ -1,7 +1,7 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.3.1).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.3.2).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -30,7 +30,11 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
   corner to resize, or use Duplicate / Delete (also Ctrl+D and the Delete key).
 - **Text:** tap the board with the text tool and type; tap elsewhere to finish. Tap text to change it. Arabic is
   written right to left by itself.
-- **Shapes and arrows:** pick a shape (*All shapes* for more, *Fill* for solid ones) and drag it out on the board.
+- **Shapes and arrows:** pick one of 73 shapes (groups fold: basic, flowchart, callouts, equations, quadrant chart,
+  containers, connectors) and drag it out. The *Style* tab sets line colour, weight, dashes and fill. The arrow tool
+  has a tip for each end (none, open, triangle, dot, diamond, bar) and solid, dashed or dotted lines.
+- **Colours:** every colour can be picked from the board with the eyedropper and made see-through with *Opacity*.
+  To change something already drawn, select it and tap the palette button on its bar.
 - **3-dot menu:** calculator, timer, stopwatch, sticky note, insert image, random name, dice. The tools open as small
   windows: drag them by the title bar, close them with ×.
 - **Computers:** Boarded fills the screen and opens only once. Close it with the red **Exit** button in the 3-dot
@@ -70,7 +74,7 @@ Needs Flutter 3.50.1 (Dart 3.14).
 
 ```sh
 flutter pub get
-flutter test                      # 157 tests
+flutter test                      # 172 tests
 flutter analyze
 dart format lib test
 flutter run                       # on a connected device or this desktop

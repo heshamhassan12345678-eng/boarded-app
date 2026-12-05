@@ -24,7 +24,11 @@ class BoardPage {
     'items': [for (final item in content.items) item.toJson()],
   };
 
-  factory BoardPage.fromJson(Map<String, dynamic> json) {
+  /// [version] is the board format the page was saved in.
+  factory BoardPage.fromJson(
+    Map<String, dynamic> json, {
+    int version = BoardDocument.version,
+  }) {
     // Version 1 (0.1–0.2) kept only ink, under "strokes".
     final view = json['view'], items = json['items'] ?? json['strokes'];
     if (view is! Map || items is! List) {
@@ -37,7 +41,10 @@ class BoardPage {
     return BoardPage(
       content: PageContent([
         for (final i in items)
-          BoardItem.fromJson(Map<String, dynamic>.from(i as Map)),
+          _upgrade(
+            BoardItem.fromJson(Map<String, dynamic>.from(i as Map)),
+            version,
+          ),
       ]),
       viewport: ZoomPan(
         scale: scale.toDouble(),
@@ -45,6 +52,13 @@ class BoardPage {
       ),
     );
   }
+
+  /// Before format 3 the highlighter's see-through look (40.5%) was added when
+  /// drawing; now each colour carries its own opacity.
+  static BoardItem _upgrade(BoardItem item, int version) =>
+      version < 3 && item is Stroke && item.kind == StrokeKind.highlighter
+      ? item.copyWith(color: item.color.withValues(alpha: item.color.a * 0.405))
+      : item;
 
   void dispose() {
     content.dispose();
@@ -73,7 +87,8 @@ class BoardDocument extends ChangeNotifier {
   static const String format = 'boarded-board';
 
   /// 2: pages hold all kinds of items ("items"); 1: only ink ("strokes").
-  static const int version = 2;
+  /// 3: colours carry their opacity (highlighter ink too); new shapes and tips.
+  static const int version = 3;
 
   final List<BoardPage> _pages;
   int _index;
@@ -131,7 +146,10 @@ class BoardDocument extends ChangeNotifier {
     return BoardDocument(
       pages: [
         for (final p in pages)
-          BoardPage.fromJson(Map<String, dynamic>.from(p as Map)),
+          BoardPage.fromJson(
+            Map<String, dynamic>.from(p as Map),
+            version: json['version'] as int,
+          ),
       ],
       pageIndex: index is int ? index : 0,
     );

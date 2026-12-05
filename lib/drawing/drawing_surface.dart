@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
+import '../tools/panels/item_style_panel.dart';
+import '../tools/panels/panel_parts.dart';
 import '../tools/tool.dart';
 import '../widgets/controls.dart';
 import 'colour_sampler.dart';
@@ -143,11 +145,17 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     if (_action is! _TransformAction) _selection.keepOnly(widget.content.items);
   }
 
+  /// The tool when the tool settings last changed.
+  late Tool _lastTool = widget.tools.tool;
+
   void _toolsChanged() {
-    if (widget.tools.tool != Tool.select) _selection.clear();
+    final tool = widget.tools.tool, toolChanged = tool != _lastTool;
+    _lastTool = tool;
+    if (tool != Tool.select) _selection.clear();
     final editing = _editing;
     if (editing != null) {
-      if (widget.tools.tool != Tool.text && widget.tools.tool != Tool.select) {
+      // Choosing another drawing tool ends the typing; other settings do not.
+      if (toolChanged && tool != Tool.text && tool != Tool.select) {
         _finishEditing();
       } else if (editing.original is! NoteItem &&
           editing.style != widget.tools.textStyle) {
@@ -211,14 +219,15 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     final text = _text.text.trimRight();
     final original = session.original;
     final BoardItem? result = switch (original) {
-      NoteItem() => original.copyWith(text: text),
+      NoteItem() => original.copyWith(text: text, color: session.noteColor),
       _ when text.isEmpty => null,
       TextItem() => original.copyWith(text: text, style: session.style),
       _ => TextItem(position: session.anchor, text: text, style: session.style),
     };
     final unchanged = switch (original) {
       TextItem() => original.text == text && original.style == session.style,
-      NoteItem() => original.text == text,
+      NoteItem() =>
+        original.text == text && original.color == session.noteColor,
       _ => result == null,
     };
     if (unchanged) {
@@ -258,13 +267,13 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
   void _down(PointerDownEvent e) {
     widget.onTouched?.call();
-    if (_editing != null) {
-      _finishEditing();
+    final eyedropper = widget.tools.eyedropper;
+    if (eyedropper != null) {
+      _pickColour(e.localPosition, eyedropper);
       return;
     }
-    final dropFor = widget.tools.eyedropperFor;
-    if (dropFor != null) {
-      _pickColour(e.localPosition, dropFor);
+    if (_editing != null) {
+      _finishEditing();
       return;
     }
     switch (e.kind) {
@@ -296,18 +305,45 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     }
   }
 
-  /// Eyedropper: the colour under (or nearest to) the tap becomes [tool]'s ink.
-  Future<void> _pickColour(Offset screen, Tool tool) async {
-    widget.tools.eyedropperFor = null;
+  /// Eyedropper: the colour under (or nearest to) the tap goes to [apply] and
+  /// joins the custom colours.
+  Future<void> _pickColour(Offset screen, ValueChanged<Color> apply) async {
+    widget.tools.cancelEyedropper();
     final colour = await sampleColour(
       widget.content.items,
       _view.toPage(screen),
       radius: 6 / _view.scale,
       images: widget.images,
     );
-    widget.tools
-      ..addCustomColour(colour)
-      ..setColourOf(tool, colour);
+    widget.tools.addCustomColour(colour);
+    apply(colour);
+  }
+
+  // --- Restyling the selection --------------------------------------------------
+
+  /// The Style popup beside the selection is open.
+  bool _styleOpen = false;
+
+  /// The page before the restyle in progress (a slider still moving).
+  List<BoardItem>? _styleBefore;
+
+  /// Applies [change] to the selected items; [done] records one undo step.
+  void _restyle(BoardItem Function(BoardItem item) change, bool done) {
+    final content = widget.content;
+    _styleBefore ??= _selection.cutBefore(content) ?? content.items;
+    _selection.keepCut();
+    final chosen = _selection.items;
+    final changed = <BoardItem>[];
+    final next = [
+      for (final i in content.items)
+        if (chosen.contains(i)) (changed..add(change(i))).last else i,
+    ];
+    _selection.set(changed);
+    content.preview(next);
+    if (done) {
+      content.commit(_styleBefore!);
+      _styleBefore = null;
+    }
   }
 
   void _start(PointerDownEvent e, {bool eraser = false}) {
@@ -340,8 +376,9 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
           b: b,
           color: tools.arrowColor,
           width: tools.arrowWidth,
-          endTip: true,
-          startTip: tools.arrowBothEnds,
+          start: tools.arrowStart,
+          end: tools.arrowEnd,
+          line: tools.arrowLine,
         ),
       ),
       Tool.select => _selectAction(e.localPosition),
@@ -359,8 +396,8 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   static BoardItem Function(Offset a, Offset b) _shapeMaker(
     ToolController tools,
   ) {
-    final shape = tools.shape, colour = tools.penColor;
-    final width = tools.penWidth < 2 ? 2.0 : tools.penWidth;
+    final shape = tools.shape, colour = tools.shapeColor;
+    final width = tools.shapeWidth;
     final kind = shape.kind;
     if (kind == null) {
       return (a, b) => LineItem(
@@ -368,17 +405,23 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
         b: b,
         color: colour,
         width: width,
-        endTip: shape.endTip,
+        end: shape.end,
         curve: shape.curve,
+        elbow: shape.elbow,
+        line: tools.shapeLine,
       );
     }
+    final fill = shape.solid
+        ? colour
+        : (kind.fillable ? tools.shapeFill : null);
     return (a, b) => ShapeItem(
       kind: kind,
       a: a,
       b: b,
       color: colour,
       width: width,
-      filled: tools.shapeFilled,
+      fill: fill,
+      line: shape.lineStyle ?? tools.shapeLine,
     );
   }
 
@@ -393,6 +436,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   }
 
   _Action _selectAction(Offset screen) {
+    if (_styleOpen) setState(() => _styleOpen = false);
     final page = _view.toPage(screen);
     final box = _selectionBox;
     if (box != null) {
@@ -533,6 +577,69 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
             ),
           ),
         );
+        if (note != null) {
+          // The note itself stays in view while typing, with its colours above.
+          final rect = Rect.fromPoints(
+            _view.toScreen(note.rect.topLeft),
+            _view.toScreen(note.rect.bottomRight),
+          );
+          return Stack(
+            children: [
+              Positioned.fromRect(
+                rect: rect,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: session.noteColor,
+                    borderRadius: BorderRadius.circular(
+                      rect.shortestSide * 0.04,
+                    ),
+                    border: Border.all(
+                      color: BoardedColors.accent.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(notePad),
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(width: width, child: field),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: rect.left,
+                top: math.max(4, rect.top - 50),
+                child: Pill(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < NoteItem.colours.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: Swatch(
+                            key: ValueKey('note-colour-$i'),
+                            colour: NoteItem.colours[i],
+                            chosen:
+                                session.noteColor?.withValues(alpha: 1) ==
+                                NoteItem.colours[i],
+                            onTap: () {
+                              final colour = NoteItem.colours[i].withValues(
+                                alpha: session.noteColor?.a ?? 1,
+                              );
+                              setState(() => session.noteColor = colour);
+                              widget.tools.noteColor = colour;
+                              _textFocus.requestFocus();
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
         final editor = DecoratedBox(
           decoration: BoxDecoration(
             border: Border.all(
@@ -631,6 +738,13 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
                       onPressed: () =>
                           _startEditing(item: _selection.items.single),
                     ),
+                  if (_selection.items.any((i) => i is! ImageItem))
+                    PillButton(
+                      key: const ValueKey('select-style'),
+                      icon: 'palette',
+                      tooltip: 'Color and style',
+                      onPressed: () => setState(() => _styleOpen = !_styleOpen),
+                    ),
                   PillButton(
                     key: const ValueKey('select-delete'),
                     icon: 'delete',
@@ -638,6 +752,35 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
                     onPressed: () => _selection.deleteFrom(widget.content),
                   ),
                 ],
+              ),
+            ),
+          ),
+          if (_styleOpen) _stylePopup(box),
+        ],
+      );
+    },
+  );
+
+  /// The Style popup, beside the selection (right if there is room, else left).
+  Widget _stylePopup(Rect box) => LayoutBuilder(
+    builder: (context, space) {
+      const width = 296.0;
+      final right = box.right + 14 + width <= space.maxWidth;
+      return Stack(
+        children: [
+          Positioned(
+            left: right ? box.right + 14 : null,
+            right: right ? null : space.maxWidth - box.left + 14,
+            top: box.top.clamp(8.0, math.max(8.0, space.maxHeight - 200)),
+            child: KeyedSubtree(
+              key: const ValueKey('select-style-panel'),
+              child: ItemStylePanel(
+                items: _selection.items,
+                onChange: _restyle,
+                onEyedropper: (apply) {
+                  setState(() => _styleOpen = false);
+                  widget.tools.startEyedropper(apply);
+                },
               ),
             ),
           ),
@@ -986,12 +1129,15 @@ class _TextSession {
     required this.original,
     required this.anchor,
     required this.style,
-  });
+  }) : noteColor = original is NoteItem ? original.color : null;
 
   final List<BoardItem> before;
   final BoardItem? original;
   final Offset anchor;
   TextItemStyle style;
+
+  /// A sticky note's colour, which can be changed while typing in it.
+  Color? noteColor;
 }
 
 class _PanAction extends _Action {

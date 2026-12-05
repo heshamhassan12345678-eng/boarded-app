@@ -34,7 +34,11 @@ void main() {
   test('tools start with the default colours', () {
     final tools = ToolController();
     expect(tools.penColor, defaultPenColour);
-    expect(tools.markerColor, defaultHighlighterColour);
+    // The highlighter's colour carries its see-through look.
+    expect(
+      tools.markerColor,
+      defaultHighlighterColour.withValues(alpha: highlighterOpacity),
+    );
   });
 
   test('starting colours can be given', () {
@@ -43,7 +47,10 @@ void main() {
       markerColor: highlighterColours[2],
     );
     expect(tools.penColor, penColours[6]);
-    expect(tools.markerColor, highlighterColours[2]);
+    expect(
+      tools.markerColor,
+      highlighterColours[2].withValues(alpha: highlighterOpacity),
+    );
   });
 
   test('changing a colour redraws the toolbar once, and only on a change', () {

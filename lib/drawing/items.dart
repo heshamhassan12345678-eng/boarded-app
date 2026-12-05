@@ -171,6 +171,14 @@ final class Stroke extends BoardItem {
     return Rect.fromLTRB(l, t, r, b).inflate(width / 2);
   }();
 
+  Stroke copyWith({Color? color}) => Stroke(
+    kind: kind,
+    color: color ?? this.color,
+    width: width,
+    points: points,
+    pressures: pressures,
+  );
+
   Stroke withPoints(List<Offset> points, List<double>? pressures) => Stroke(
     kind: kind,
     color: color,
@@ -411,7 +419,32 @@ final Expando<List<Offset>> _lineVisible = Expando('visible line samples');
 
 // --- Shapes -----------------------------------------------------------------
 
-/// Closed shapes from the shape panel (the lines and arrows there are [LineItem]s).
+/// How a line or an outline is drawn.
+enum LineStyle {
+  solid('Solid'),
+  dashed('Dashed'),
+  dotted('Dotted');
+
+  const LineStyle(this.label);
+
+  final String label;
+}
+
+/// What sits at the end of a line or an arrow.
+enum TipStyle {
+  none('No tip'),
+  open('Open arrow'),
+  triangle('Arrow'),
+  dot('Dot'),
+  diamond('Diamond'),
+  bar('Bar');
+
+  const TipStyle(this.label);
+
+  final String label;
+}
+
+/// Shapes from the shape panel (the lines and arrows there are [LineItem]s).
 enum ShapeKind {
   rectangle('Rectangle'),
   diamond('Diamond'),
@@ -421,20 +454,71 @@ enum ShapeKind {
   star('Star'),
   heart('Heart'),
   cloud('Cloud'),
-  blockArrow('Block arrow'),
+  blockArrow('Right arrow'),
   roundedRectangle('Rounded rectangle'),
   rightTriangle('Right triangle'),
   trapezoid('Trapezoid'),
   pentagon('Pentagon'),
   hexagon('Hexagon'),
   octagon('Octagon'),
-  cross('Cross'),
-  speechBubble('Speech bubble');
+  cross('Plus'),
+  speechBubble('Speech bubble'),
+  doubleArrow('Double arrow'),
+  leftArrow('Left arrow'),
+  decagon('Decagon'),
+  cube('Cube'),
+  leftBrace('Left brace'),
+  rightBrace('Right brace'),
+  cylinder('Database'),
+  delay('Delay'),
+  storedData('Stored data'),
+  document('Document'),
+  manualInput('Manual input'),
+  merge('Merge'),
+  multipleDocuments('Documents'),
+  offPage('Off-page link'),
+  predefinedProcess('Predefined process'),
+  terminator('Start / end'),
+  orJunction('Or'),
+  summingJunction('Summing junction'),
+  manualOperation('Manual operation'),
+  card('Card'),
+  directAccess('Direct access storage'),
+  internalStorage('Internal storage'),
+  display('Display'),
+  loopLimit('Loop limit'),
+  collate('Collate'),
+  tableRows('Table (rows)'),
+  tableColumns('Table (columns)'),
+  rectangleCallout('Rectangle callout'),
+  ovalCallout('Oval callout'),
+  cloudCallout('Thought bubble'),
+  burstCallout('Burst callout'),
+  minus('Minus'),
+  multiply('Times'),
+  divide('Divide'),
+  equals('Equals'),
+  notEqual('Not equal'),
+  quadrant('Quadrants'),
+  axes('Axes'),
+  swimlane('Lane'),
+  frame('Frame'),
+  frameAngled('Frame (angled tab)'),
+  fragment('Frame with divider');
 
   const ShapeKind(this.label);
 
   final String label;
+
+  /// Shapes made only of lines (braces, axes) have no inside to fill.
+  bool get fillable => switch (this) {
+    leftBrace || rightBrace || axes => false,
+    _ => true,
+  };
 }
+
+/// Marks "leave this as it is" in [ShapeItem.copyWith] (the fill may be set to null).
+const Object _keep = Object();
 
 /// A shape drawn from corner [a] to corner [b].
 final class ShapeItem extends BoardItem {
@@ -444,25 +528,37 @@ final class ShapeItem extends BoardItem {
     required this.b,
     required this.color,
     required this.width,
-    this.filled = false,
+    this.fill,
+    this.line = LineStyle.solid,
     this.cuts = const [],
   });
 
   final ShapeKind kind;
   final Offset a, b;
+
+  /// The outline's colour.
   final Color color;
   final double width;
 
-  /// Filled with a light tint of [color] as well as outlined.
-  final bool filled;
+  /// The colour inside, with its opacity in the alpha; null when not filled.
+  final Color? fill;
+
+  /// How the outline is drawn.
+  final LineStyle line;
 
   /// Parts rubbed out or cut away.
   final List<Cut> cuts;
+
+  /// Has a fill that shows (shapes made only of lines cannot be filled).
+  bool get filled => fill != null && kind.fillable;
 
   Rect get rect => Rect.fromPoints(a, b);
 
   /// The outline as drawn (mirrored to follow the drag direction).
   Path get path => pathOfShape(this);
+
+  /// Lines drawn inside the outline (a database's rim, a table's grid), if any.
+  Path? get inner => innerOfShape(this);
 
   /// The area of the whole shape, cuts or not.
   Rect get wholeBounds => rect.inflate(width / 2);
@@ -479,9 +575,11 @@ final class ShapeItem extends BoardItem {
 
   _ShapeSamples get _samples => _shapeSamples[this] ??= () {
     final outline = <Offset>[];
-    for (final metric in path.computeMetrics()) {
-      for (var d = 0.0; d <= metric.length; d += 2) {
-        outline.add(metric.getTangentForOffset(d)!.position);
+    for (final p in [path, ?inner]) {
+      for (final metric in p.computeMetrics()) {
+        for (var d = 0.0; d <= metric.length; d += 2) {
+          outline.add(metric.getTangentForOffset(d)!.position);
+        }
       }
     }
     final fill = <Offset>[];
@@ -515,7 +613,7 @@ final class ShapeItem extends BoardItem {
     }();
   }
 
-  /// Points on the shape (its outline, and its inside when filled) that are still there.
+  /// Points on the shape (its lines, and its inside when filled) that are still there.
   List<Offset> get visibleSamples {
     final v = _visible;
     return v.fill.isEmpty ? v.outline : [...v.outline, ...v.fill];
@@ -529,11 +627,29 @@ final class ShapeItem extends BoardItem {
     b: b,
     color: color,
     width: width,
-    filled: filled,
+    fill: fill,
+    line: line,
     cuts: cuts,
   );
 
-  /// Touched where it can be seen: on its outline, or inside it when filled.
+  /// A restyled copy; pass `fill: null` to take the fill away.
+  ShapeItem copyWith({
+    Color? color,
+    double? width,
+    LineStyle? line,
+    Object? fill = _keep,
+  }) => ShapeItem(
+    kind: kind,
+    a: a,
+    b: b,
+    color: color ?? this.color,
+    width: width ?? this.width,
+    fill: identical(fill, _keep) ? this.fill : fill as Color?,
+    line: line ?? this.line,
+    cuts: cuts,
+  );
+
+  /// Touched where it can be seen: on its lines, or inside it when filled.
   @override
   bool touchedBy(Offset from, Offset to, double radius) {
     final v = _visible, reach = radius + width / 2;
@@ -555,7 +671,8 @@ final class ShapeItem extends BoardItem {
   /// A tap inside an outlined shape picks it too, unless that part was cut away.
   @override
   bool hitBy(Offset p, double radius) =>
-      touchedBy(p, p, radius) || (path.contains(p) && !_removed(cuts, p));
+      touchedBy(p, p, radius) ||
+      (kind.fillable && path.contains(p) && !_removed(cuts, p));
 
   @override
   double shareInside(List<Offset> loop) {
@@ -576,7 +693,8 @@ final class ShapeItem extends BoardItem {
     b: _map(b, delta, scale, origin),
     color: color,
     width: width * scale,
-    filled: filled,
+    fill: fill,
+    line: line,
     cuts: [for (final c in cuts) c.transformed(delta, scale, origin)],
   );
 
@@ -588,7 +706,8 @@ final class ShapeItem extends BoardItem {
     'b': _offsetJson(b),
     'color': _colorJson(color),
     'width': _round(width, 100),
-    if (filled) 'filled': true,
+    if (fill != null) 'fill': _colorJson(fill!),
+    if (line != LineStyle.solid) 'line': line.name,
     if (cuts.isNotEmpty) 'cuts': [for (final c in cuts) c.toJson()],
   };
 
@@ -597,43 +716,68 @@ final class ShapeItem extends BoardItem {
         .where((k) => k.name == json['shape'])
         .firstOrNull;
     if (kind == null) throw FormatException('unknown shape: ${json['shape']}');
+    final color = _colorFrom(json['color']);
     return ShapeItem(
       kind: kind,
       a: _offsetFrom(json['a']),
       b: _offsetFrom(json['b']),
-      color: _colorFrom(json['color']),
+      color: color,
       width: _num(json, 'width', min: 0),
-      filled: json['filled'] == true,
+      fill: json['fill'] != null
+          ? _colorFrom(json['fill'])
+          // Boards from 0.3.x: "filled" meant the outline colour at 22%.
+          : (json['filled'] == true ? color.withValues(alpha: 0.22) : null),
+      line: _enumFrom(LineStyle.values, json['line'], LineStyle.solid),
       cuts: _cutsFrom(json['cuts']),
     );
   }
 }
 
+T _enumFrom<T extends Enum>(List<T> values, Object? name, T fallback) {
+  if (name == null) return fallback;
+  return values.where((v) => v.name == name).firstOrNull ??
+      (throw FormatException('unknown style: $name'));
+}
+
 // --- Lines and arrows ---------------------------------------------------------
 
-/// A straight or curved line from [a] to [b], with arrow heads at either end.
+/// A line from [a] to [b]: straight, curved or in right-angled steps (elbow),
+/// with a tip at either end.
 final class LineItem extends BoardItem {
   const LineItem({
     required this.a,
     required this.b,
     required this.color,
     required this.width,
-    this.startTip = false,
-    this.endTip = false,
+    this.start = TipStyle.none,
+    this.end = TipStyle.none,
     this.curve = 0,
+    this.elbow = false,
+    this.line = LineStyle.solid,
     this.cuts = const [],
   });
 
   final Offset a, b;
   final Color color;
   final double width;
-  final bool startTip, endTip;
+
+  /// The tips at [a] and at [b].
+  final TipStyle start, end;
 
   /// How far the middle bends sideways, as a share of the length (0 = straight).
   final double curve;
 
+  /// Goes across, down, then across again, with rounded corners.
+  final bool elbow;
+
+  /// How the line is drawn.
+  final LineStyle line;
+
   /// Parts rubbed out or cut away.
   final List<Cut> cuts;
+
+  bool get startTip => start != TipStyle.none;
+  bool get endTip => end != TipStyle.none;
 
   /// Control point of the quadratic curve (the midpoint when straight).
   Offset get control {
@@ -642,8 +786,14 @@ final class LineItem extends BoardItem {
     return mid + Offset(-d.dy, d.dx) * curve;
   }
 
+  /// Where an elbow line turns: halfway across.
+  double get _turnX => (a.dx + b.dx) / 2;
+
   /// Points along the line, for hit tests and lasso checks.
   List<Offset> samples([int n = 24]) {
+    if (elbow) {
+      return [a, Offset(_turnX, a.dy), Offset(_turnX, b.dy), b];
+    }
     if (curve == 0) return [a, b];
     final c = control;
     return [
@@ -654,12 +804,25 @@ final class LineItem extends BoardItem {
     ];
   }
 
-  /// Size of the arrow heads.
+  /// Which way the line leaves at [a] (pointing out of the line).
+  Offset get startDirection => _out(a, elbow ? Offset(_turnX, a.dy) : control);
+
+  /// Which way the line leaves at [b] (pointing out of the line).
+  Offset get endDirection => _out(b, elbow ? Offset(_turnX, b.dy) : control);
+
+  Offset _out(Offset end, Offset from) {
+    var d = end - from;
+    if (d.distance < 0.001) d = end == a ? a - b : b - a;
+    if (d.distance < 0.001) return const Offset(1, 0);
+    return d / d.distance;
+  }
+
+  /// Size of the tips.
   double get tipLength => math.max(12, width * 4);
 
-  double get _pad => width / 2 + (startTip || endTip ? tipLength / 2 : 0);
+  double get _pad => width / 2 + (startTip || endTip ? tipLength * 0.6 : 0);
 
-  /// The area of the whole line with its arrow heads, cuts or not.
+  /// The area of the whole line with its tips, cuts or not.
   Rect get wholeBounds {
     var r = Rect.fromPoints(a, b);
     for (final p in samples()) {
@@ -690,9 +853,31 @@ final class LineItem extends BoardItem {
     b: b,
     color: color,
     width: width,
-    startTip: startTip,
-    endTip: endTip,
+    start: start,
+    end: end,
     curve: curve,
+    elbow: elbow,
+    line: line,
+    cuts: cuts,
+  );
+
+  /// A restyled copy.
+  LineItem copyWith({
+    Color? color,
+    double? width,
+    TipStyle? start,
+    TipStyle? end,
+    LineStyle? line,
+  }) => LineItem(
+    a: a,
+    b: b,
+    color: color ?? this.color,
+    width: width ?? this.width,
+    start: start ?? this.start,
+    end: end ?? this.end,
+    curve: curve,
+    elbow: elbow,
+    line: line ?? this.line,
     cuts: cuts,
   );
 
@@ -729,9 +914,11 @@ final class LineItem extends BoardItem {
     b: _map(b, delta, scale, origin),
     color: color,
     width: width * scale,
-    startTip: startTip,
-    endTip: endTip,
+    start: start,
+    end: end,
     curve: curve,
+    elbow: elbow,
+    line: line,
     cuts: [for (final c in cuts) c.transformed(delta, scale, origin)],
   );
 
@@ -742,22 +929,32 @@ final class LineItem extends BoardItem {
     'b': _offsetJson(b),
     'color': _colorJson(color),
     'width': _round(width, 100),
-    if (startTip) 'startTip': true,
-    if (endTip) 'endTip': true,
+    if (start != TipStyle.none) 'start': start.name,
+    if (end != TipStyle.none) 'end': end.name,
     if (curve != 0) 'curve': _round(curve, 1000),
+    if (elbow) 'elbow': true,
+    if (line != LineStyle.solid) 'line': line.name,
     if (cuts.isNotEmpty) 'cuts': [for (final c in cuts) c.toJson()],
   };
 
-  factory LineItem.fromJson(Map<String, dynamic> json) => LineItem(
-    a: _offsetFrom(json['a']),
-    b: _offsetFrom(json['b']),
-    color: _colorFrom(json['color']),
-    width: _num(json, 'width', min: 0),
-    startTip: json['startTip'] == true,
-    endTip: json['endTip'] == true,
-    curve: json['curve'] is num ? (json['curve'] as num).toDouble() : 0,
-    cuts: _cutsFrom(json['cuts']),
-  );
+  factory LineItem.fromJson(Map<String, dynamic> json) {
+    // Boards from 0.3.x: startTip / endTip were true for an arrow head.
+    TipStyle tip(String key, String old) => json[key] != null
+        ? _enumFrom(TipStyle.values, json[key], TipStyle.none)
+        : (json[old] == true ? TipStyle.triangle : TipStyle.none);
+    return LineItem(
+      a: _offsetFrom(json['a']),
+      b: _offsetFrom(json['b']),
+      color: _colorFrom(json['color']),
+      width: _num(json, 'width', min: 0),
+      start: tip('start', 'startTip'),
+      end: tip('end', 'endTip'),
+      curve: json['curve'] is num ? (json['curve'] as num).toDouble() : 0,
+      elbow: json['elbow'] == true,
+      line: _enumFrom(LineStyle.values, json['line'], LineStyle.solid),
+      cuts: _cutsFrom(json['cuts']),
+    );
+  }
 }
 
 // --- Text -------------------------------------------------------------------
@@ -932,12 +1129,16 @@ final class TextItem extends BoardItem {
 final class NoteItem extends BoardItem {
   const NoteItem({required this.rect, required this.text, required this.color});
 
+  /// Sticky-note colours offered first (any colour can be picked).
   static const List<Color> colours = [
     Color(0xFFFFF59D), // yellow
     Color(0xFFFFCC80), // orange
     Color(0xFFF8BBD0), // pink
+    Color(0xFFE1BEE7), // purple
     Color(0xFFB3E5FC), // blue
+    Color(0xFFB2DFDB), // teal
     Color(0xFFC5E1A5), // green
+    Color(0xFFECEFF1), // grey
   ];
 
   final Rect rect;

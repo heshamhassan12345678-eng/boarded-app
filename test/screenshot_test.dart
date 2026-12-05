@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:boarded/app.dart';
+import 'package:boarded/drawing/items.dart';
 import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/storage/settings_store.dart';
 import 'package:boarded/tools/tool.dart';
@@ -237,7 +238,7 @@ void main() {
   );
 
   testWidgets(
-    'shapes: all 20 shapes, arrows, and the shape panel',
+    'shapes: every shape from every group, and the shape panel',
     (tester) => _withShadows(() async {
       await _show(tester, const Size(1280, 800));
       Future<void> openShapes() async {
@@ -245,45 +246,135 @@ void main() {
           await tester.tap(find.byKey(const ValueKey('tool-shapes')));
           await tester.pumpAndSettle();
         }
-      }
-
-      Future<void> pick(String key) async {
-        await openShapes();
-        if (find.byKey(ValueKey(key)).evaluate().isEmpty) {
-          await tester.tap(find.text('All shapes'));
+        if (find.byKey(const ValueKey('panel-shapes')).evaluate().isEmpty) {
+          await tester.tap(find.byKey(const ValueKey('tool-shapes')));
           await tester.pumpAndSettle();
         }
-        await tester.tap(find.byKey(ValueKey(key)));
+      }
+
+      Future<void> tapIn(String key) async {
+        final f = find.byKey(ValueKey(key));
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
         await tester.pumpAndSettle();
       }
 
+      await openShapes();
+      for (final group in ShapeGroup.values.skip(1)) {
+        await tapIn('shape-group-${group.name}'); // open every group
+      }
       var i = 0;
       for (final shape in ShapeTool.values) {
-        if (shape == ShapeTool.heart) {
-          await openShapes();
-          await tester.tap(find.byKey(const ValueKey('shape-fill')));
-          await tester.pump();
+        await openShapes();
+        if (shape == ShapeTool.plus) {
+          // From the equations on: filled, in blue.
+          await tester.tap(find.byKey(const ValueKey('shape-tab-style')));
+          await tester.pumpAndSettle();
+          await tapIn('shape-fill');
+          await tapIn('shape-colour-6');
+          await tester.tap(find.byKey(const ValueKey('shape-tab-shapes')));
+          await tester.pumpAndSettle();
         }
-        await pick('shape-${shape.name}');
-        final col = i % 7, row = i ~/ 7;
-        final from = Offset(330 + col * 125.0, 90 + row * 140.0);
+        await tapIn('shape-${shape.name}');
+        final col = i % 11, row = i ~/ 11;
+        final from = Offset(420 + col * 78.0, 30 + row * 80.0);
         await _line(tester, [
           from,
-          from + const Offset(50, 45),
-          from + const Offset(100, 90),
+          from + const Offset(30, 26),
+          from + const Offset(62, 54),
         ]);
         i++;
       }
-      await tester.tap(find.byKey(const ValueKey('tool-arrow')));
-      await tester.pump();
-      await _line(tester, [const Offset(330, 560), const Offset(560, 520)]);
-      await tester.tap(find.byKey(const ValueKey('tool-shapes')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('All shapes'));
-      await tester.pumpAndSettle();
+      await openShapes();
       await expectLater(
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/board-shapes.png'),
+      );
+    }),
+    skip: !_enabled,
+  );
+
+  testWidgets(
+    'styles: arrow tips, dashes, fills with opacity, and the Style popup',
+    (tester) => _withShadows(() async {
+      await _show(tester, const Size(1280, 800));
+      Future<void> openPanel(String tool) async {
+        await tester.tap(find.byKey(ValueKey('tool-$tool')));
+        await tester.pumpAndSettle();
+        if (find.byKey(ValueKey('panel-$tool')).evaluate().isEmpty) {
+          await tester.tap(find.byKey(ValueKey('tool-$tool')));
+          await tester.pumpAndSettle();
+        }
+      }
+
+      // Six arrows: every end tip, with different starts, styles and colours.
+      final tips = TipStyle.values;
+      for (var i = 0; i < tips.length; i++) {
+        await openPanel('arrow');
+        await tester.tap(
+          find.byKey(ValueKey('arrow-start-${tips[(i + 3) % 6].name}')),
+        );
+        await tester.tap(find.byKey(ValueKey('arrow-end-${tips[i].name}')));
+        await tester.tap(
+          find.byKey(ValueKey('arrow-line-${LineStyle.values[i % 3].name}')),
+        );
+        await tester.tap(find.byKey(ValueKey('arrow-colour-${i % 4}')));
+        await tester.pump();
+        final y = 90.0 + i * 70;
+        await _line(tester, [Offset(420, y), Offset(560, y), Offset(700, y)]);
+      }
+      // Shapes: filled at different opacities, one dashed.
+      Future<void> shape(
+        String name,
+        Offset at, {
+        required int colour,
+        String? line,
+      }) async {
+        await openPanel('shapes');
+        await tester.tap(find.byKey(const ValueKey('shape-tab-style')));
+        await tester.pumpAndSettle();
+        if (line != null) {
+          await tester.tap(find.byKey(ValueKey('shape-line-$line')));
+        }
+        await tester.tap(find.byKey(ValueKey('shape-colour-$colour')));
+        await tester.pump();
+        if (find
+            .byKey(const ValueKey('shape-fill-colour-0'))
+            .evaluate()
+            .isEmpty) {
+          await tester.tap(find.byKey(const ValueKey('shape-fill')));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(ValueKey('shape-fill-colour-$colour')));
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('shape-tab-shapes')));
+        await tester.pumpAndSettle();
+        final key = find.byKey(ValueKey('shape-$name'));
+        await tester.ensureVisible(key);
+        await tester.pumpAndSettle();
+        await tester.tap(key);
+        await tester.pumpAndSettle();
+        await _line(tester, [
+          at,
+          at + const Offset(70, 60),
+          at + const Offset(150, 120),
+        ]);
+      }
+
+      await shape('heart', const Offset(780, 70), colour: 2);
+      await shape('cloud', const Offset(980, 70), colour: 6, line: 'dashed');
+      await shape('star', const Offset(780, 260), colour: 4, line: 'solid');
+      // Select the star and open its Style popup.
+      await tester.tap(find.byKey(const ValueKey('tool-select')));
+      await tester.pump();
+      await tester.tapAt(const Offset(855, 330));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('select-style')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/board-styles.png'),
       );
     }),
     skip: !_enabled,
@@ -381,8 +472,12 @@ void main() {
       await shape('rectangle', const Offset(300, 150), const Offset(600, 350));
       await tester.tap(find.byKey(const ValueKey('tool-shapes')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shape-tab-style')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('shape-fill')));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shape-tab-shapes')));
+      await tester.pumpAndSettle();
       await shape('ellipse', const Offset(720, 150), const Offset(920, 350));
       await tester.tap(find.byKey(const ValueKey('tool-arrow')));
       await tester.pump();

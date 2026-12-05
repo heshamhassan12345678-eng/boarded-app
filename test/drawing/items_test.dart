@@ -18,16 +18,18 @@ void main() {
     b: const Offset(110, 80),
     color: black,
     width: 3,
-    filled: true,
+    fill: const Color(0x401E88E5),
+    line: LineStyle.dashed,
   );
   final line = LineItem(
     a: const Offset(0, 0),
     b: const Offset(100, 0),
     color: black,
     width: 4,
-    startTip: false,
-    endTip: true,
+    start: TipStyle.dot,
+    end: TipStyle.triangle,
     curve: 0.25,
+    line: LineStyle.dotted,
   );
   final text = TextItem(
     position: const Offset(5, 5),
@@ -52,13 +54,13 @@ void main() {
   test('every kind of item survives saving and loading', () {
     final s = roundTrip(shape) as ShapeItem;
     expect(
-      (s.kind, s.a, s.b, s.width, s.filled),
-      (ShapeKind.star, shape.a, shape.b, 3.0, true),
+      (s.kind, s.a, s.b, s.width, s.fill, s.line),
+      (ShapeKind.star, shape.a, shape.b, 3.0, shape.fill, LineStyle.dashed),
     );
     final l = roundTrip(line) as LineItem;
     expect(
-      (l.a, l.b, l.endTip, l.startTip, l.curve),
-      (line.a, line.b, true, false, 0.25),
+      (l.a, l.b, l.start, l.end, l.curve, l.line),
+      (line.a, line.b, TipStyle.dot, TipStyle.triangle, 0.25, LineStyle.dotted),
     );
     final t = roundTrip(text) as TextItem;
     expect(t.text, 'Hello مرحبا');

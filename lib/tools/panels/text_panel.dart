@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../drawing/items.dart';
 import '../../theme.dart';
 import '../tool.dart';
-import 'colour_picker.dart';
 import 'panel_parts.dart';
+import 'style_controls.dart';
 
 /// Text settings (concept: font, size, colour, B, I, U, S). They apply to new text
 /// and to the text being typed.
@@ -132,33 +132,18 @@ class TextPanel extends StatelessWidget {
             ],
           ),
           const PanelLabel('Color', top: 12),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (var c = 0; c < ToolController.textColours.length; c++)
-                Swatch(
-                  key: ValueKey('text-colour-$c'),
-                  colour: ToolController.textColours[c],
-                  chosen: style.color == ToolController.textColours[c],
-                  onTap: () => set(
-                    tools.textStyle.copyWith(
-                      color: ToolController.textColours[c],
-                    ),
-                  ),
+          ColourEditor(
+            keyPrefix: 'text-colour',
+            colours: ToolController.textColours,
+            colour: style.color,
+            onColour: (c, _) => set(tools.textStyle.copyWith(color: c)),
+            onEyedropper: () => tools.startEyedropper(
+              (c) => set(
+                tools.textStyle.copyWith(
+                  color: c.withValues(alpha: tools.textStyle.color.a),
                 ),
-              SquareIconButton(
-                key: const ValueKey('text-colour-more'),
-                icon: 'add',
-                tooltip: 'Another color',
-                onTap: () async {
-                  final colour = await pickColour(context, style.color);
-                  if (colour != null) {
-                    set(tools.textStyle.copyWith(color: colour));
-                  }
-                },
               ),
-            ],
+            ),
           ),
         ],
       );

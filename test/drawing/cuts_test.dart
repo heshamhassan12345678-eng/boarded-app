@@ -18,7 +18,7 @@ ShapeItem box({bool filled = false}) => ShapeItem(
   b: const Offset(300, 200),
   color: black,
   width: 4,
-  filled: filled,
+  fill: filled ? const Color(0x38000000) : null,
 );
 
 Stroke penLine(double y, {double from = 0, double to = 400}) => Stroke(
@@ -111,7 +111,7 @@ void main() {
         b: const Offset(200, 0),
         color: black,
         width: 4,
-        endTip: true,
+        end: TipStyle.triangle,
       );
       final note = NoteItem(
         rect: const Rect.fromLTWH(80, -40, 60, 80),

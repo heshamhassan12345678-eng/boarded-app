@@ -162,45 +162,72 @@ Future<void> dragOnBoard(WidgetTester tester, Offset from, Offset to) async {
   await tester.pump();
 }
 
+Future<void> tapShape(WidgetTester tester, String name) async {
+  final key = find.byKey(ValueKey('shape-$name'));
+  await tester.ensureVisible(key);
+  await tester.pumpAndSettle();
+  await tester.tap(key);
+  await tester.pumpAndSettle();
+}
+
 void shapesAndArrows() {
-  testWidgets('the shapes tool opens its grid of 12; All shapes shows 8 more', (
+  testWidgets('the hand tool is gone from the toolbar', (tester) async {
+    await pumpApp(tester);
+    expect(find.byKey(const ValueKey('tool-hand')), findsNothing);
+    expect(find.byKey(const ValueKey('tool-select')), findsOneWidget);
+  });
+
+  testWidgets('the shape panel has groups that fold; Basic shapes is open', (
     tester,
   ) async {
     await pumpApp(tester);
     await tester.tap(find.byKey(const ValueKey('tool-shapes')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('panel-shapes')), findsOneWidget);
-    expect(find.byKey(const ValueKey('shape-blockArrow')), findsOneWidget);
-    expect(find.byKey(const ValueKey('shape-hexagon')), findsNothing);
-    await tester.tap(find.text('All shapes'));
+    expect(find.byKey(const ValueKey('shape-cube')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shape-database')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('shape-group-flowchart')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('shape-hexagon')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shape-database')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('shape-group-basic')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('shape-cube')), findsNothing);
   });
 
-  testWidgets('choose a star, fill it, drag: a filled star in the pen colour', (
-    tester,
-  ) async {
-    final store = await pumpApp(tester);
-    await tester.tap(find.byKey(const ValueKey('tool-shapes')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('shape-fill')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('shape-star')));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('panel-shapes')),
-      findsNothing,
-      reason: 'choosing closes the panel',
-    );
-    await dragOnBoard(tester, const Offset(500, 200), const Offset(650, 340));
-    final item = await lastSaved(tester, store);
-    expect(
-      (item['type'], item['shape'], item['filled']),
-      ('shape', 'star', true),
-    );
-    expect(item['a'], [500, 200]);
-    expect(item['b'], [650, 340]);
-  });
+  testWidgets(
+    'shape style: line colour, dashed, fill colour with its opacity',
+    (tester) async {
+      final store = await pumpApp(tester);
+      await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shape-tab-style')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shape-colour-2'))); // red
+      await tester.tap(find.byKey(const ValueKey('shape-line-dashed')));
+      await tester.tap(find.byKey(const ValueKey('shape-fill')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('shape-fill-colour-5')),
+      ); // green
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shape-tab-shapes')));
+      await tester.pumpAndSettle();
+      await tapShape(tester, 'star');
+      expect(
+        find.byKey(const ValueKey('panel-shapes')),
+        findsNothing,
+        reason: 'choosing closes the panel',
+      );
+      await dragOnBoard(tester, const Offset(500, 200), const Offset(650, 340));
+      final item = await lastSaved(tester, store);
+      expect((item['type'], item['shape']), ('shape', 'star'));
+      expect(item['color'], '#FFE53935');
+      expect(item['line'], 'dashed');
+      expect(item['fill'], '#4043A047', reason: 'green at the default 25%');
+      expect(item['a'], [500, 200]);
+      expect(item['b'], [650, 340]);
+    },
+  );
 
   testWidgets('a tap with the shapes tool places a shape of standard size', (
     tester,
@@ -208,8 +235,7 @@ void shapesAndArrows() {
     final store = await pumpApp(tester);
     await tester.tap(find.byKey(const ValueKey('tool-shapes')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('shape-ellipse')));
-    await tester.pumpAndSettle();
+    await tapShape(tester, 'ellipse');
     await tester.tapAt(const Offset(600, 400));
     await tester.pump();
     final item = await lastSaved(tester, store);
@@ -217,25 +243,34 @@ void shapesAndArrows() {
     expect(item['b'], [660, 460]);
   });
 
-  testWidgets('the arrow in the shape grid draws an arrow line', (
+  testWidgets('connectors: the elbow arrow draws steps with an arrow head', (
     tester,
   ) async {
     final store = await pumpApp(tester);
     await tester.tap(find.byKey(const ValueKey('tool-shapes')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('shape-arrow')));
+    final group = find.byKey(const ValueKey('shape-group-connectors'));
+    await tester.ensureVisible(group);
     await tester.pumpAndSettle();
-    await dragOnBoard(tester, const Offset(500, 300), const Offset(700, 300));
+    await tester.tap(group);
+    await tester.pumpAndSettle();
+    await tapShape(tester, 'elbowArrow');
+    await dragOnBoard(tester, const Offset(500, 300), const Offset(700, 400));
     final item = await lastSaved(tester, store);
-    expect((item['type'], item['endTip']), ('line', true));
+    expect(
+      (item['type'], item['end'], item['elbow']),
+      ('line', 'triangle', true),
+    );
   });
 
-  testWidgets('arrow tool: settings for both ends, colour and thickness', (
+  testWidgets('arrow tool: a tip for each end, dotted, colour and thickness', (
     tester,
   ) async {
     final store = await pumpApp(tester);
     await openPanel(tester, 'arrow');
-    await tester.tap(find.byKey(const ValueKey('arrow-both')));
+    await tester.tap(find.byKey(const ValueKey('arrow-start-dot')));
+    await tester.tap(find.byKey(const ValueKey('arrow-end-diamond')));
+    await tester.tap(find.byKey(const ValueKey('arrow-line-dotted')));
     await tester.tap(find.byKey(const ValueKey('arrow-colour-1'))); // blue
     await tester.drag(
       find.byKey(const ValueKey('arrow-weight')),
@@ -245,8 +280,8 @@ void shapesAndArrows() {
     await dragOnBoard(tester, const Offset(500, 300), const Offset(700, 360));
     final item = await lastSaved(tester, store);
     expect(
-      (item['type'], item['startTip'], item['endTip']),
-      ('line', true, true),
+      (item['type'], item['start'], item['end'], item['line']),
+      ('line', 'dot', 'diamond', 'dotted'),
     );
     expect(item['color'], '#FF1E88E5');
     expect(item['width'] as num, greaterThan(4));
@@ -260,6 +295,145 @@ void shapesAndArrows() {
     await tester.pump(const Duration(milliseconds: 1200));
     expect(store.saves, 0);
   });
+
+  testWidgets('pen opacity: the ink can be made see-through', (tester) async {
+    final store = await pumpApp(tester);
+    await openPanel(tester, 'pen');
+    await tester.drag(
+      find.byKey(const ValueKey('pen-opacity')),
+      const Offset(-100, 0),
+    );
+    await tester.pump();
+    await drawLine(tester);
+    final colour = (await lastSaved(tester, store))['color'] as String;
+    expect(int.parse(colour.substring(1, 3), radix: 16), lessThan(0xFF));
+  });
+
+  testWidgets('the eyedropper works for shape colours too', (tester) async {
+    final store = await pumpApp(tester);
+    await openPanel(tester, 'pen');
+    await tester.tap(find.byKey(const ValueKey('pen-colour-7'))); // green
+    await tester.pump();
+    await drawLine(tester, y: 400);
+    await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shape-tab-style')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shape-colour-eyedropper')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('panel-shapes')), findsNothing);
+    expect(find.text('Tap the board to pick a color.'), findsOneWidget);
+    await tester.tapAt(const Offset(600, 402)); // the green line
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
+    await dragOnBoard(tester, const Offset(300, 150), const Offset(450, 250));
+    expect(
+      (await lastSaved(tester, store))['color'],
+      '#FF${penColours[7].toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+    );
+  });
+
+  testWidgets(
+    'selected shapes: the Style button changes colour and fill, one undo step each',
+    (tester) async {
+      final store = await pumpApp(tester);
+      await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+      await tester.pumpAndSettle();
+      await tapShape(tester, 'rectangle');
+      await dragOnBoard(tester, const Offset(400, 200), const Offset(600, 320));
+      await tester.tap(find.byKey(const ValueKey('tool-select')));
+      await tester.pump();
+      await tester.tapAt(const Offset(500, 260)); // inside the rectangle
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('select-style')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('select-style-panel')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('style-colour-6'))); // blue
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('style-fill')));
+      await tester.pump();
+      var item = await lastSaved(tester, store);
+      expect(item['color'], '#FF1E88E5');
+      expect(item['fill'], '#401E88E5');
+      await tester.tap(find.byKey(const ValueKey('undo')));
+      await tester.pump();
+      item = await lastSaved(tester, store);
+      expect(item['color'], '#FF1E88E5');
+      expect(item['fill'], isNull);
+    },
+  );
+
+  testWidgets('selected ink: opacity from the Style popup, and the eyedropper', (
+    tester,
+  ) async {
+    final store = await pumpApp(tester);
+    await openPanel(tester, 'pen');
+    await tester.tap(find.byKey(const ValueKey('pen-colour-7'))); // green
+    await tester.pump();
+    await drawLine(tester, y: 450);
+    await openPanel(tester, 'pen');
+    await tester.tap(find.byKey(const ValueKey('pen-colour-5'))); // black
+    await tester.pump();
+    await drawLine(tester, y: 250);
+    await tester.tap(find.byKey(const ValueKey('tool-select')));
+    await tester.pump();
+    await tester.tapAt(const Offset(600, 250)); // the black line
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('select-style')));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('style-ink-opacity')),
+      const Offset(-100, 0),
+    );
+    await tester.pumpAndSettle();
+    var colour = (await lastSaved(tester, store))['color'] as String;
+    expect(colour.substring(3), '000000');
+    final alpha = int.parse(colour.substring(1, 3), radix: 16);
+    expect(alpha, lessThan(0xFF));
+    // The eyedropper takes the green from the other line, keeping the opacity.
+    await tester.tap(find.byKey(const ValueKey('style-ink-eyedropper')));
+    await tester.pump();
+    await tester.tapAt(const Offset(600, 452));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
+    colour = (await lastSaved(tester, store))['color'] as String;
+    expect(
+      colour.substring(3),
+      penColours[7].toARGB32().toRadixString(16).substring(2).toUpperCase(),
+    );
+    expect(int.parse(colour.substring(1, 3), radix: 16), alpha);
+  });
+
+  testWidgets(
+    'sticky notes: pick a colour while typing; the next note uses it',
+    (tester) async {
+      final store = await pumpApp(tester);
+      Future<void> addNote(String text) async {
+        await tester.tap(find.byKey(const ValueKey('tool-more')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('more-note')));
+        await tester.pump();
+        await tester.pump();
+        await tester.enterText(find.byKey(const ValueKey('text-editor')), text);
+        await tester.pump();
+      }
+
+      await addNote('Blue');
+      await tester.tap(find.byKey(const ValueKey('note-colour-4'))); // blue
+      await tester.pump();
+      await tester.tapAt(const Offset(1150, 80));
+      await tester.pump();
+      expect((await lastSaved(tester, store))['color'], '#FFB3E5FC');
+      await addNote('Also blue');
+      await tester.tapAt(const Offset(1150, 80));
+      await tester.pump();
+      expect((await lastSaved(tester, store))['color'], '#FFB3E5FC');
+    },
+  );
 }
 
 void selectOnBoard() {

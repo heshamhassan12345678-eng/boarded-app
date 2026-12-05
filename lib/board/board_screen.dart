@@ -103,7 +103,24 @@ class _BoardScreenState extends State<BoardScreen> {
         return AppExitResponse.exit;
       },
     );
+    _tools.addListener(_toolsChanged);
     _load();
+  }
+
+  bool _eyedropperHint = false;
+
+  /// Any panel can start the eyedropper: close the panels so the board is in view.
+  void _toolsChanged() {
+    final waiting = _tools.eyedropper != null;
+    if (waiting && !_eyedropperHint) {
+      _closePanels();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Tap the board to pick a color.')),
+        );
+    }
+    _eyedropperHint = waiting;
   }
 
   void _flush() => _autosave?.flush();
@@ -243,7 +260,7 @@ class _BoardScreenState extends State<BoardScreen> {
         height: side,
       ),
       text: '',
-      color: NoteItem.colours.first,
+      color: _tools.noteColor,
     );
     page.content.add(note);
     _edits.edit(note);
@@ -315,21 +332,8 @@ class _BoardScreenState extends State<BoardScreen> {
     if (_panel != null) setState(() => _panel = null);
   }
 
-  void _startEyedropper() {
-    _closePanels();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Tap the board to pick a color.')),
-      );
-  }
-
   Widget? _panelFor(Tool tool) => switch (tool) {
-    Tool.pen || Tool.marker => InkPanel(
-      tool: tool,
-      tools: _tools,
-      onEyedropper: _startEyedropper,
-    ),
+    Tool.pen || Tool.marker => InkPanel(tool: tool, tools: _tools),
     Tool.eraser => EraserPanel(tools: _tools, onChosen: _closePanels),
     Tool.select => SelectPanel(tools: _tools, onChosen: _closePanels),
     Tool.shapes => ShapePanel(tools: _tools, onChosen: _closePanels),

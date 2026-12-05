@@ -129,11 +129,15 @@ class PanelSlider extends StatelessWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    this.onChangeEnd,
     this.valueLabel,
   });
 
   final double value, min, max;
   final ValueChanged<double> onChanged;
+
+  /// When the thumb is let go.
+  final ValueChanged<double>? onChangeEnd;
   final String? valueLabel;
 
   @override
@@ -153,6 +157,7 @@ class PanelSlider extends StatelessWidget {
             min: min,
             max: max,
             onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
           ),
         ),
       ),
