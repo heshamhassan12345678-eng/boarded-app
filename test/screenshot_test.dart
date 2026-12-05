@@ -360,4 +360,78 @@ void main() {
     }),
     skip: !_enabled,
   );
+
+  testWidgets(
+    'cutting: the pixel eraser and the lasso on shapes, an arrow and ink',
+    (tester) => _withShadows(() async {
+      await _show(tester, const Size(1280, 800));
+      Future<void> shape(String name, Offset from, Offset to) async {
+        await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+        await tester.pumpAndSettle();
+        if (find.byKey(const ValueKey('panel-shapes')).evaluate().isEmpty) {
+          await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(ValueKey('shape-$name')));
+        await tester.pumpAndSettle();
+        await _line(tester, [from, Offset.lerp(from, to, 0.5)!, to]);
+        await tester.pump();
+      }
+
+      await shape('rectangle', const Offset(300, 150), const Offset(600, 350));
+      await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('shape-fill')));
+      await tester.pump();
+      await shape('ellipse', const Offset(720, 150), const Offset(920, 350));
+      await tester.tap(find.byKey(const ValueKey('tool-arrow')));
+      await tester.pump();
+      await _line(tester, [const Offset(300, 460), const Offset(920, 460)]);
+      await tester.tap(find.byKey(const ValueKey('tool-pen')));
+      await tester.pump();
+      await _line(tester, _wave(const Offset(300, 570), 620, 25, 60));
+
+      // The pixel eraser: one rub down through everything, one across the circle.
+      await tester.tap(find.byKey(const ValueKey('tool-eraser')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tool-eraser')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pixel eraser'));
+      await tester.pumpAndSettle();
+      await _line(tester, [
+        for (var y = 110.0; y <= 620; y += 10) Offset(430, y),
+      ]);
+      await _line(tester, [
+        for (var t = 0.0; t <= 1; t += 0.05)
+          Offset.lerp(const Offset(740, 190), const Offset(900, 310), t)!,
+      ]);
+
+      // The lasso cuts out the right end of the rectangle; it is moved away.
+      await tester.tap(find.byKey(const ValueKey('tool-select')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tool-select')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('select-mode-lasso')));
+      await tester.pumpAndSettle();
+      await _line(tester, const [
+        Offset(520, 120),
+        Offset(680, 120),
+        Offset(680, 380),
+        Offset(520, 380),
+        Offset(520, 125),
+      ]);
+      await tester.pump();
+      await _line(tester, const [
+        Offset(560, 250),
+        Offset(575, 290),
+        Offset(590, 330),
+      ]);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/board-cuts.png'),
+      );
+    }),
+    skip: !_enabled,
+  );
 }

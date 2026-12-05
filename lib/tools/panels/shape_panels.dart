@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../drawing/item_painter.dart';
+import '../../drawing/shape_paths.dart';
 import '../../theme.dart';
 import '../tool.dart';
 import 'colour_picker.dart';

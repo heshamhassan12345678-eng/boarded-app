@@ -5,11 +5,11 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 /// Which parts of a tool's SVG take the chosen colour, and how much lighter or
 /// darker each part is. The SVG marks those parts with ids starting "tint-".
-/// Light and shade are drawn over the colours in the SVG (tool/assets/draw_tools.py),
-/// so the body takes the colour as it is; the collar and tip are a touch darker and lighter.
+/// Factors were measured on the original art (white and yellow marker).
 const Map<String, double> penShading = {'tint-stripe': 1.0, 'tint-cap': 1.0};
 const Map<String, double> markerShading = {
   'tint-body': 1.0,
+  'tint-highlight': 1.064,
   'tint-collar': 0.93,
   'tint-tip': 1.08,
 };

@@ -1,7 +1,7 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.3.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.3.1).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -18,14 +18,16 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
 
 - **Draw** with one finger, a stylus or the mouse. **Zoom and move** with two fingers; on a computer, scroll to move,
   Ctrl (or Cmd) + scroll to zoom, or drag with the right mouse button. Tap the **100%** pill to go back to 100%.
-- **Erasers:** tap the eraser, then tap it again to choose *Part* (whole strokes), *Lasso* (draw a loop around what
-  should go) or *Pixel* (rubs out only where it touches). The back end of a stylus erases too.
+- **Erasers:** tap the eraser, then tap it again to choose *Part* (whole strokes and shapes), *Lasso* (draw a loop
+  around what should go) or *Pixel* (rubs out pen, highlighter, shapes and arrows where it touches; text, notes and
+  pictures stay whole). The back end of a stylus erases too.
 - **Palm rejection:** once you write with a stylus, fingers move the board instead of drawing, so a resting hand
   leaves no marks. (Restart the app to draw with fingers again; a setting for this comes later.)
 - **Tool settings:** tap the chosen tool again. Pen and highlighter: colours, your own colours (+, or the eyedropper
   to pick one from the board) and weight. Text: font, size, colour, bold, italic, underline, strikethrough.
-- **Select:** tap something, drag a box, or switch to lasso in its settings. Then drag to move, pull the corner to
-  resize, or use Duplicate / Delete (also Ctrl+D and the Delete key).
+- **Select:** tap something or drag a box to pick whole things, or switch to the lasso in its settings to cut out
+  exactly what you circle (lines, shapes and arrows crossing the loop are cut there). Then drag to move, pull the
+  corner to resize, or use Duplicate / Delete (also Ctrl+D and the Delete key).
 - **Text:** tap the board with the text tool and type; tap elsewhere to finish. Tap text to change it. Arabic is
   written right to left by itself.
 - **Shapes and arrows:** pick a shape (*All shapes* for more, *Fill* for solid ones) and drag it out on the board.
@@ -67,7 +69,7 @@ Needs Flutter 3.50.1 (Dart 3.14).
 
 ```sh
 flutter pub get
-flutter test                      # 142 tests
+flutter test                      # 157 tests
 flutter analyze
 dart format lib test
 flutter run                       # on a connected device or this desktop
@@ -86,9 +88,9 @@ lib/
   board/                          board screen, pages, page switcher, actions menu
   tools/                          tools, toolbar, tinting, palette (generated)
   widgets/                        pills, icon buttons
-assets/tools/*.svg                pen, marker, eraser, ruler (tintable, smooth redraw of the art)
+assets/tools/*.svg                pen, marker, eraser, ruler (tintable, traced from the art)
 assets/icons/*.svg                Material Symbols (Rounded, light) used in the UI
-design/                           concept sketches, cut-out masters, exact traces, palette, 48 px icons
+design/                           concept sketches, cut-out masters, palette, 48 px icons
 tool/assets/                      asset pipeline and its checks (Python)
 .github/workflows/                CI (every push) and Build apps (all six platforms)
 ```
@@ -100,8 +102,7 @@ The tool art and icons were made from the original `Assets` folder by a reproduc
 ```sh
 pip install -r tool/assets/requirements.txt
 python tool/assets/build_assets.py        # cut-outs, palette, concept images
-python tool/assets/draw_tools.py          # the toolbar art the app uses
-python tool/assets/svg_tools.py           # exact traces of the original art (design/tools-traced)
+python tool/assets/svg_tools.py           # tool SVGs (measured with measure.py / fit_shapes.py)
 tool/assets/fetch_icons.sh                # Material Symbols
 python -m unittest tool/assets/test_assets.py
 ```

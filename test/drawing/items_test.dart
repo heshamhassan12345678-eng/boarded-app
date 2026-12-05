@@ -136,14 +136,16 @@ void main() {
     expect(eraseInside(<BoardItem>[shape, note], loop), [note]);
   });
 
-  test('pixel eraser only rubs out ink, never shapes or text', () {
+  test('pixel eraser cuts shapes, but never text or notes', () {
     final items = <BoardItem>[shape, text, note];
-    expect(
-      identical(
-        eraseAlong(items, const Offset(0, 0), const Offset(400, 400), 20),
-        items,
-      ),
-      isTrue,
+    final out = eraseAlong(
+      items,
+      const Offset(0, 0),
+      const Offset(400, 400),
+      20,
     );
+    expect((out[0] as ShapeItem).cuts, hasLength(1));
+    expect(out[1], same(text));
+    expect(out[2], same(note));
   });
 }

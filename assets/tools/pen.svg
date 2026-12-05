@@ -1,10 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 56" width="160" height="56">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 483 255" width="483" height="255">
   <!-- Boarded pen. tint-stripe and tint-cap take the chosen pen colour. -->
-  <path fill="#E8EAED" d="M0 8H86C100 8 110 16 124 21.5V34.5C110 40 100 48 86 48H0Z"/>
-  <rect id="tint-stripe" fill="#C4C8CE" x="54" y="8" width="15" height="40"/>
-  <path fill="#AEB3BA" d="M123 21.2L141 25.4V30.6L123 34.8Z"/>
-  <path fill="#FFFFFF" fill-opacity="0.45" d="M123 21.2L141 25.4V27.2L123 25.6Z"/>
-  <path id="tint-cap" fill="#5F6368" d="M140 25.2L151.5 27.1C153.5 27.5 153.5 28.5 151.5 28.9L140 30.8Z"/>
-  <path fill="#FFFFFF" fill-opacity="0.55" d="M0 12.5H86C95 12.5 102 15 110 18.6L107.5 21.4C100 18.6 93 17 86 17H0Z"/>
-  <path fill="#000000" fill-opacity="0.16" d="M0 39H86C98 39 108 35.5 124 31.5V34.5C110 40 100 48 86 48H0Z"/>
+  <path fill="#EAEAEC" d="M0 8.06H149C219.39 8.06 309.37 96.72 323.5 108.03H326.4V149.95H323.5C267.32 194.9 193.97 247.38 149 247.38H0Z"/>
+  <rect id="tint-stripe" fill="#FEFEFE" x="107.23" y="8.06" width="41.63" height="239.32"/>
+  <rect fill="#808080" x="326.18" y="108.03" width="103.5" height="41.92"/>
+  <path id="tint-cap" fill="#FEFEFE" d="M429.4 108.03H430.4C472.72 108.03 475.9 109.47 475.9 128.53V135.45C475.9 146.33 464.28 149.95 429.4 149.95Z"/>
 </svg>

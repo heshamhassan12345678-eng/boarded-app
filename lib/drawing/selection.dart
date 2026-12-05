@@ -7,8 +7,14 @@ import 'page_content.dart';
 
 /// The items chosen with the select tool (by identity: items are immutable, so a
 /// moved item is a new object and the selection follows it).
+///
+/// After the lasso cut lines or shapes, the cut stays a preview: the first change
+/// to the selection (move, resize, duplicate, delete) records it together with
+/// that change as one undo step, and letting go of the selection unchanged puts
+/// the cut items back as they were.
 class Selection extends ChangeNotifier {
   Set<BoardItem> _items = {};
+  ({PageContent page, List<BoardItem> before, List<BoardItem> after})? _cut;
 
   Set<BoardItem> get items => Set.unmodifiable(_items);
   bool get isEmpty => _items.isEmpty;
@@ -19,9 +25,45 @@ class Selection extends ChangeNotifier {
   }
 
   void clear() {
-    if (_items.isEmpty) return;
-    _items = {};
-    notifyListeners();
+    if (_items.isNotEmpty) {
+      _items = {};
+      notifyListeners();
+    }
+    settleCut();
+  }
+
+  /// Chooses [chosen] after the lasso cut items on [page]; [before] is the page
+  /// as it was before the cut.
+  void setAfterCut(
+    Iterable<BoardItem> chosen, {
+    required PageContent page,
+    required List<BoardItem> before,
+  }) {
+    settleCut();
+    _cut = (page: page, before: before, after: page.items);
+    set(chosen);
+  }
+
+  /// The page before a pending lasso cut, if [page] still shows that cut.
+  List<BoardItem>? cutBefore(PageContent page) {
+    final cut = _cut;
+    return cut != null &&
+            identical(cut.page, page) &&
+            identical(cut.after, page.items)
+        ? cut.before
+        : null;
+  }
+
+  /// The pending cut has become part of a recorded change.
+  void keepCut() => _cut = null;
+
+  /// Puts back what a pending lasso cut split, if nothing changed since.
+  void settleCut() {
+    final cut = _cut;
+    _cut = null;
+    if (cut != null && identical(cut.page.items, cut.after)) {
+      cut.page.preview(cut.before);
+    }
   }
 
   /// Drops items that are no longer on the page (after undo, erasing...).
@@ -44,10 +86,12 @@ class Selection extends ChangeNotifier {
   /// Removes the selection from [page] in one undo step.
   void deleteFrom(PageContent page) {
     if (_items.isEmpty) return;
-    final before = page.items;
+    final current = page.items;
+    final before = cutBefore(page) ?? current;
+    keepCut();
     page
       ..preview([
-        for (final i in before)
+        for (final i in current)
           if (!_items.contains(i)) i,
       ])
       ..commit(before);
@@ -57,13 +101,15 @@ class Selection extends ChangeNotifier {
   /// Copies the selection, [offset] away, and selects the copies (one undo step).
   void duplicateIn(PageContent page, Offset offset) {
     if (_items.isEmpty) return;
-    final before = page.items;
+    final current = page.items;
+    final before = cutBefore(page) ?? current;
+    keepCut();
     final copies = [
-      for (final i in before)
+      for (final i in current)
         if (_items.contains(i)) i.transformed(delta: offset),
     ];
     page
-      ..preview([...before, ...copies])
+      ..preview([...current, ...copies])
       ..commit(before);
     set(copies);
   }

@@ -1,4 +1,4 @@
-**Early beta 0.3.0: the tools.** Colours, custom colours and an eyedropper, weight, select (move, resize, duplicate, delete), 20 shapes, arrows, text (English, Arabic and more), and the 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, insert image, random name picker, dice. On computers Boarded fills the screen, opens only once, and has a red Exit button. Smoother toolbar icons.
+**Early beta 0.3.1.** The pixel eraser now rubs out shapes and arrows as well as pen and highlighter (text, sticky notes and pictures stay whole), the lasso cuts out exactly what you circle, and the pen, highlighter, eraser and ruler have their original coloured look again. Everything from 0.3.0 is still here: colours, select, shapes, arrows, text (English, Arabic and more), the 3-dot menu (calculator, timer, stopwatch, sticky notes, pictures, random names, dice), and on computers full screen, one copy at a time and a red Exit button.
 
 ### Which file do I download?
 

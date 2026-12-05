@@ -87,7 +87,7 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | M1 ✅ | Assets usable | Cut-outs have no halo, SVGs match the art (IoU ≥ 0.995), tint model reproduces the yellow marker. `tool/assets/test_assets.py` 9/9 |
 | M2 ✅ | App shell + builds | Concept layout, page rules, tool choice + tint, actions menu. 24 tests. CI + build workflow for 6 platforms |
 | M3 ✅ | Drawing | Pen (pressure), marker, 3 erasers, undo/redo (pills and Ctrl/Cmd+Z), two-finger zoom/pan with live zoom %, mouse wheel and trackpad, pages keep their content, autosave with crash-safe writes. Built as one reusable surface so PDF pages and split screen use the same tools. 82 tests |
-| M4 ✅ | Tools | Pen and highlighter panels (24 + 6 colours, custom colours, eyedropper, weight); select (tap, box, lasso) with move, resize, duplicate, delete; 20 flat shapes with fill; arrows (weight, one or both ends, colour); text (Inter / Noto Sans Arabic, right-to-left, size, colour, B I U S); 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, insert image, random name picker, dice. Computers: one copy at a time, full screen, red Exit. Smoother toolbar art and icons. 142 tests |
+| M4 ✅ | Tools | Pen and highlighter panels (24 + 6 colours, custom colours, eyedropper, weight); select (tap, box, lasso) with move, resize, duplicate, delete; 20 flat shapes with fill; arrows (weight, one or both ends, colour); text (Inter / Noto Sans Arabic, right-to-left, size, colour, B I U S); 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, insert image, random name picker, dice. Computers: one copy at a time, full screen, red Exit. Smoother white icons. 142 tests |
 | M5 | Geometry | Ruler you can draw along, protractor, set square, compass; 3D shapes (resizable, dashed hidden edges) |
 | M6 | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
 | M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, page backgrounds (plain/grid/lines), settings (including drawing with fingers after a stylus), tested on a tablet |
@@ -132,9 +132,15 @@ Each milestone ends with green CI and installable builds for all six platforms.
 - **Computers** (2026-12-05): Windows, macOS and Linux open Boarded only once (starting it again brings the open window
   forward), fill the whole screen, and close with a red **Exit** button in the menu on the left (the 3-dot menu).
   Done natively in each platform's runner, without extra plugins.
-- **Toolbar** (2026-12-05): the icons looked chunky. The pen, highlighter, eraser and ruler are redrawn smoother and
-  slimmer, with light and shade (`tool/assets/draw_tools.py`; the exact traces stay in `design/tools-traced/`), and
-  the other icons use the Rounded, lighter Material Symbols.
+- **Toolbar** (2026-12-05): the white icons use the Rounded, lighter Material Symbols (the default ones looked
+  chunky). A smoother redraw of the pen, highlighter, eraser and ruler was tried in 0.3.0 and taken back at your
+  request: they are your original coloured art again.
+- **Pixel eraser** (2026-12-05): rubs out pen, highlighter, shapes, lines and arrows where it passes; text, sticky
+  notes and pictures stay whole (the part eraser removes them). Shapes and arrows keep the rubbed parts as cuts, so
+  they stay shapes (crisp when resized, arrow heads kept).
+- **Lasso select** (2026-12-05): chooses exactly what is inside the loop; lines, shapes and arrows crossing it are cut
+  there. Text, notes and pictures move whole when mostly inside. Selecting by tapping or dragging a box still picks
+  whole things. A cut is undone together with the first change to it, and put back if you let go without changing it.
 - **Independent installer** (2026-12-05): wanted for a next step (M8). To agree before building: one installer that
   picks the right version for the computer, an offline installer, automatic updates, or something else.
 

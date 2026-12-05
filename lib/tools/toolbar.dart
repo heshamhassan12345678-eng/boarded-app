@@ -31,11 +31,6 @@ class Toolbar extends StatelessWidget {
   static const double width = 52;
   static const double chosenScale = 1.18;
 
-  /// The pen, highlighter, eraser and ruler come out of the bar's left edge;
-  /// chosen, they grow to the bar's full width (44 x 1.18 = 52).
-  static const double artWidth = 44;
-  static const double artRowHeight = 34;
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -116,8 +111,8 @@ class Toolbar extends StatelessWidget {
         tool: tool,
         chosen: chosen,
         onTap: () => onTap(tool),
-        child: SizedBox(
-          height: artRowHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
           child: Align(
             alignment: Alignment.centerLeft,
             child: AnimatedScale(
@@ -130,7 +125,7 @@ class Toolbar extends StatelessWidget {
                   'assets/tools/$art.svg',
                   colorMapper: chosen ? tint : null,
                 ),
-                width: artWidth,
+                width: 40,
               ),
             ),
           ),

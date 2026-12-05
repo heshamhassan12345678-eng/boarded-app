@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 472 286" width="472" height="286">
-  <!-- Boarded marker. tint-body takes the chosen colour; tint-highlight, tint-collar and tint-tip take it x1.064, x0.93 and x1.08. -->
-  <path id="tint-body" fill="#ECECEE" d="M0 7.95H86C115.25 7.95 151.03 70.75 182 70.75H319.75A22.25 23.25 0 0 1 342 94V191.26A22.75 25 0 0 1 319.25 216.26H182C150.01 216.26 109.42 278.19 86 278.19H0Z"/>
-  <path id="tint-highlight" fill="#FBFBFC" d="M0 7.95H86C115.25 7.95 151.03 70.75 182 70.75H319.75A22.25 23.25 0 0 1 342 94V119.12H176C139.85 119.12 108.1 59.69 84 59.69H0Z"/>
-  <rect id="tint-collar" fill="#DDDDDF" x="341.79" y="102.2" width="16.69" height="82.99"/>
-  <path id="tint-tip" fill="#FEFDFD" d="M358.28 102.2H437.13L464.55 171.23Q470.09 185.19 455.09 185.19H358.28Z"/>
-</svg>

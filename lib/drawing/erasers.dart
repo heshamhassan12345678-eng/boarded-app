@@ -50,9 +50,11 @@ List<BoardItem> eraseInside(
   return out ?? items;
 }
 
-/// Pixel eraser: cuts ink strokes where the eraser rubs as it moves from [from] to
-/// [to]; what is left stays as strokes with the same look. Shapes, text, notes and
-/// pictures are left alone (the part eraser removes them).
+/// Pixel eraser: rubs out what is drawn (pen and highlighter lines, shapes,
+/// lines and arrows) where the eraser passes from [from] to [to]. Ink strokes are
+/// cut into pieces; shapes and lines keep the rubbed track as a [Cut], so they
+/// stay shapes. Something rubbed away completely goes. Text, notes and pictures
+/// are left alone (the part eraser removes them).
 List<BoardItem> eraseAlong(
   List<BoardItem> items,
   Offset from,
@@ -62,7 +64,11 @@ List<BoardItem> eraseAlong(
   List<BoardItem>? out;
   for (var i = 0; i < items.length; i++) {
     final s = items[i];
-    final pieces = s is Stroke ? _cut(s, from, to, radius) : null;
+    final pieces = switch (s) {
+      Stroke() => _cut(s, from, to, radius),
+      ShapeItem() || LineItem() => _rub(s, from, to, radius),
+      _ => null,
+    };
     if (pieces == null) {
       out?.add(s);
     } else {
@@ -70,6 +76,41 @@ List<BoardItem> eraseAlong(
     }
   }
   return out ?? items;
+}
+
+/// [item] with the eraser's track added (empty when nothing is left), or null when
+/// the eraser did not touch anything visible.
+List<BoardItem>? _rub(BoardItem item, Offset from, Offset to, double radius) {
+  if (!item.touchedBy(from, to, radius)) return null;
+  final (cuts, width) = switch (item) {
+    ShapeItem() => (item.cuts, item.width),
+    LineItem() => (item.cuts, item.width),
+    _ => throw ArgumentError('not a shape or line'),
+  };
+  // Cut through the whole width of the line, as for ink.
+  final reach = radius + width / 2;
+  final last = cuts.lastOrNull;
+  final next =
+      last != null &&
+          last.kind == CutKind.track &&
+          last.radius == reach &&
+          last.points.last == from
+      ? [...cuts.sublist(0, cuts.length - 1), last.extendedTo(to)]
+      : [
+          ...cuts,
+          Cut.track(from == to ? [from] : [from, to], reach),
+        ];
+  final rubbed = switch (item) {
+    ShapeItem() => item.withCuts(next),
+    LineItem() => item.withCuts(next),
+    _ => item,
+  };
+  final left = switch (rubbed) {
+    ShapeItem() => rubbed.visibleSamples,
+    LineItem() => rubbed.visibleSamples,
+    _ => const <Offset>[],
+  };
+  return left.isEmpty ? const [] : [rubbed];
 }
 
 /// The pieces left of [s], or null when the eraser did not reach it.

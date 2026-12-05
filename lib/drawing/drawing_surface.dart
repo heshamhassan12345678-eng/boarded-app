@@ -14,6 +14,7 @@ import 'geometry.dart';
 import 'page_content.dart';
 import 'selection.dart';
 import 'items.dart';
+import 'lasso_cut.dart';
 import 'edit_requests.dart';
 import 'image_library.dart';
 import 'item_painter.dart';
@@ -400,13 +401,15 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       }
       if (box.contains(screen)) return _TransformAction(this, page);
     }
+    // Not a change to the current selection: an unused lasso cut goes back first.
+    _selection.settleCut();
     if (widget.tools.selectMode == SelectMode.lasso) {
       return _SelectAreaAction(this, lasso: true);
     }
     // Part select: the top-most item under the finger, ready to be dragged.
     final items = widget.content.items;
     for (var i = items.length - 1; i >= 0; i--) {
-      if (items[i].touchedBy(page, page, 10 / _view.scale)) {
+      if (items[i].hitBy(page, 10 / _view.scale)) {
         _selection.set({items[i]});
         return _TransformAction(this, page);
       }
@@ -830,6 +833,7 @@ class _ShapeAction extends _Action {
 class _TransformAction extends _Action {
   _TransformAction(this.s, this.from, {this.resize = false})
     : before = s.widget.content.items,
+      cutBefore = s._selection.cutBefore(s.widget.content),
       chosen = s._selection.items,
       origin = s._selection.bounds?.topLeft ?? Offset.zero;
 
@@ -837,6 +841,9 @@ class _TransformAction extends _Action {
   final Offset from;
   final bool resize;
   final List<BoardItem> before;
+
+  /// The page before a lasso cut that this move is the first change to.
+  final List<BoardItem>? cutBefore;
   final Set<BoardItem> chosen;
   final Offset origin;
 
@@ -862,7 +869,12 @@ class _TransformAction extends _Action {
   }
 
   @override
-  void end() => s.widget.content.commit(before);
+  void end() {
+    final content = s.widget.content;
+    if (identical(content.items, before)) return; // a tap: nothing moved
+    s._selection.keepCut();
+    content.commit(cutBefore ?? before);
+  }
 
   @override
   void cancel() {
@@ -914,8 +926,22 @@ class _SelectAreaAction extends _Action {
       area = [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft];
     }
     if (area.length < 3) return; // a tap on empty space: nothing selected
+    final content = s.widget.content;
+    if (lasso) {
+      // The lasso cuts lines and shapes at the loop (a preview until it is used).
+      final before = content.items;
+      final cut = cutWithLoop(before, area);
+      if (identical(cut.items, before)) {
+        s._selection.set(cut.chosen);
+      } else {
+        content.preview(cut.items);
+        s._selection.setAfterCut(cut.chosen, page: content, before: before);
+      }
+      return;
+    }
+    // The box picks whole things.
     s._selection.set([
-      for (final item in s.widget.content.items)
+      for (final item in content.items)
         if (item.shareInside(area) >= 0.6) item,
     ]);
   }

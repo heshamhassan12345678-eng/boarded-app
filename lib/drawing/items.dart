@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import 'geometry.dart';
+import 'shape_paths.dart';
 
 /// Anything on a page: ink strokes, shapes, lines and arrows, text, sticky notes
 /// and pictures. Items are immutable; moving, resizing and erasing make new ones,
@@ -27,6 +28,9 @@ sealed class BoardItem {
   /// Does an eraser of [radius] moving from [from] to [to] touch the item?
   bool touchedBy(Offset from, Offset to, double radius) =>
       segmentTouchesRect(from, to, bounds.inflate(radius));
+
+  /// Is the item under a tap at [p] (within [radius])? The select tool uses this.
+  bool hitBy(Offset p, double radius) => touchedBy(p, p, radius);
 
   /// How much of the item (0..1) lies inside the closed [loop].
   double shareInside(List<Offset> loop) {
@@ -272,6 +276,139 @@ num _round(double v, [int k = 10]) {
   return r == r.roundToDouble() ? r.toInt() : r;
 }
 
+// --- Cuts ---------------------------------------------------------------------
+
+enum CutKind {
+  /// Rubbed out by the pixel eraser: everything within [Cut.radius] of the track.
+  track,
+
+  /// Cut away by the lasso: everything inside the loop.
+  inside,
+
+  /// Cut away by the lasso: everything outside the loop.
+  outside,
+}
+
+/// A part of a shape or a line that is no longer there. The item keeps its cuts
+/// (they move and resize with it) and is painted without those parts.
+@immutable
+final class Cut {
+  Cut._(this.kind, List<Offset> points, this.radius)
+    : points = List.unmodifiable(points);
+
+  /// What the pixel eraser rubbed out, moving along [points].
+  factory Cut.track(List<Offset> points, double radius) =>
+      Cut._(CutKind.track, points, radius);
+
+  /// Everything inside [loop] is gone.
+  factory Cut.inside(List<Offset> loop) => Cut._(CutKind.inside, loop, 0);
+
+  /// Everything outside [loop] is gone.
+  factory Cut.outside(List<Offset> loop) => Cut._(CutKind.outside, loop, 0);
+
+  final CutKind kind;
+  final List<Offset> points;
+  final double radius;
+
+  late final Rect _box = () {
+    var r = Rect.fromPoints(points.first, points.first);
+    for (final p in points) {
+      r = r.expandToInclude(Rect.fromPoints(p, p));
+    }
+    return r.inflate(radius);
+  }();
+
+  /// Is the point [p] gone?
+  bool removes(Offset p) => switch (kind) {
+    CutKind.track => _box.contains(p) && _nearTrack(p),
+    CutKind.inside => _box.contains(p) && pointInPolygon(p, points),
+    CutKind.outside => !_box.contains(p) || !pointInPolygon(p, points),
+  };
+
+  bool _nearTrack(Offset p) {
+    if (points.length == 1) return (p - points.first).distance <= radius;
+    for (var i = 1; i < points.length; i++) {
+      if (distanceToSegment(p, points[i - 1], points[i]) <= radius) return true;
+    }
+    return false;
+  }
+
+  /// The same track, one eraser step longer.
+  Cut extendedTo(Offset p) => Cut._(kind, [...points, p], radius);
+
+  Cut transformed(Offset delta, double scale, Offset origin) => Cut._(kind, [
+    for (final p in points) _map(p, delta, scale, origin),
+  ], radius * scale);
+
+  Map<String, dynamic> toJson() => {
+    'cut': kind.name,
+    'points': [
+      for (final p in points) ...[_round(p.dx), _round(p.dy)],
+    ],
+    if (kind == CutKind.track) 'radius': _round(radius, 100),
+  };
+
+  factory Cut.fromJson(Object? json) {
+    if (json is! Map) throw FormatException('not a cut: $json');
+    final kind = CutKind.values.where((k) => k.name == json['cut']).firstOrNull;
+    final flat = json['points'];
+    if (kind == null ||
+        flat is! List ||
+        flat.isEmpty ||
+        flat.length.isOdd ||
+        flat.any((v) => v is! num) ||
+        (kind != CutKind.track && flat.length < 6)) {
+      throw FormatException('not a cut: $json');
+    }
+    final radius = json['radius'];
+    if (kind == CutKind.track && (radius is! num || radius <= 0)) {
+      throw FormatException('bad cut radius: $radius');
+    }
+    return Cut._(kind, [
+      for (var i = 0; i < flat.length; i += 2)
+        Offset((flat[i] as num).toDouble(), (flat[i + 1] as num).toDouble()),
+    ], kind == CutKind.track ? (radius as num).toDouble() : 0);
+  }
+}
+
+List<Cut> _cutsFrom(Object? json) {
+  if (json == null) return const [];
+  if (json is! List) throw FormatException('bad cuts: $json');
+  return [for (final c in json) Cut.fromJson(c)];
+}
+
+bool _removed(List<Cut> cuts, Offset p) {
+  for (final c in cuts) {
+    if (c.removes(p)) return true;
+  }
+  return false;
+}
+
+Rect _boundsOf(List<Offset> points, double pad) {
+  if (points.isEmpty) return Rect.zero;
+  var l = points.first.dx, t = points.first.dy, r = l, b = t;
+  for (final p in points) {
+    l = math.min(l, p.dx);
+    t = math.min(t, p.dy);
+    r = math.max(r, p.dx);
+    b = math.max(b, p.dy);
+  }
+  return Rect.fromLTRB(l, t, r, b).inflate(pad);
+}
+
+/// Points spread over a shape: along its outline every 2 units, and inside it on
+/// a grid (cells [cell] wide) when it is filled.
+typedef _ShapeSamples = ({
+  List<Offset> outline,
+  List<Offset> fill,
+  double cell,
+});
+
+final Expando<_ShapeSamples> _shapeSamples = Expando('shape samples');
+final Expando<_ShapeSamples> _shapeVisible = Expando('visible shape samples');
+final Expando<List<Offset>> _lineSamples = Expando('line samples');
+final Expando<List<Offset>> _lineVisible = Expando('visible line samples');
+
 // --- Shapes -----------------------------------------------------------------
 
 /// Closed shapes from the shape panel (the lines and arrows there are [LineItem]s).
@@ -308,6 +445,7 @@ final class ShapeItem extends BoardItem {
     required this.color,
     required this.width,
     this.filled = false,
+    this.cuts = const [],
   });
 
   final ShapeKind kind;
@@ -318,10 +456,114 @@ final class ShapeItem extends BoardItem {
   /// Filled with a light tint of [color] as well as outlined.
   final bool filled;
 
+  /// Parts rubbed out or cut away.
+  final List<Cut> cuts;
+
   Rect get rect => Rect.fromPoints(a, b);
 
+  /// The outline as drawn (mirrored to follow the drag direction).
+  Path get path => pathOfShape(this);
+
+  /// The area of the whole shape, cuts or not.
+  Rect get wholeBounds => rect.inflate(width / 2);
+
   @override
-  Rect get bounds => rect.inflate(width / 2);
+  Rect get bounds {
+    if (cuts.isEmpty) return wholeBounds;
+    final v = _visible;
+    final outline = _boundsOf(v.outline, width / 2);
+    if (v.fill.isEmpty) return outline;
+    final fill = _boundsOf(v.fill, v.cell / 2);
+    return v.outline.isEmpty ? fill : outline.expandToInclude(fill);
+  }
+
+  _ShapeSamples get _samples => _shapeSamples[this] ??= () {
+    final outline = <Offset>[];
+    for (final metric in path.computeMetrics()) {
+      for (var d = 0.0; d <= metric.length; d += 2) {
+        outline.add(metric.getTangentForOffset(d)!.position);
+      }
+    }
+    final fill = <Offset>[];
+    final cell = math.max(3.0, rect.longestSide / 24);
+    if (filled) {
+      for (var y = rect.top + cell / 2; y < rect.bottom; y += cell) {
+        for (var x = rect.left + cell / 2; x < rect.right; x += cell) {
+          final p = Offset(x, y);
+          if (path.contains(p)) fill.add(p);
+        }
+      }
+    }
+    return (outline: outline, fill: fill, cell: cell);
+  }();
+
+  _ShapeSamples get _visible {
+    if (cuts.isEmpty) return _samples;
+    return _shapeVisible[this] ??= () {
+      final all = _samples;
+      return (
+        outline: [
+          for (final p in all.outline)
+            if (!_removed(cuts, p)) p,
+        ],
+        fill: [
+          for (final p in all.fill)
+            if (!_removed(cuts, p)) p,
+        ],
+        cell: all.cell,
+      );
+    }();
+  }
+
+  /// Points on the shape (its outline, and its inside when filled) that are still there.
+  List<Offset> get visibleSamples {
+    final v = _visible;
+    return v.fill.isEmpty ? v.outline : [...v.outline, ...v.fill];
+  }
+
+  ShapeItem withCut(Cut cut) => withCuts([...cuts, cut]);
+
+  ShapeItem withCuts(List<Cut> cuts) => ShapeItem(
+    kind: kind,
+    a: a,
+    b: b,
+    color: color,
+    width: width,
+    filled: filled,
+    cuts: cuts,
+  );
+
+  /// Touched where it can be seen: on its outline, or inside it when filled.
+  @override
+  bool touchedBy(Offset from, Offset to, double radius) {
+    final v = _visible, reach = radius + width / 2;
+    if (!Rect.fromPoints(
+      from,
+      to,
+    ).inflate(reach + v.cell).overlaps(wholeBounds)) {
+      return false;
+    }
+    for (final p in v.outline) {
+      if (distanceToSegment(p, from, to) <= reach) return true;
+    }
+    for (final p in v.fill) {
+      if (distanceToSegment(p, from, to) <= radius + v.cell) return true;
+    }
+    return false;
+  }
+
+  /// A tap inside an outlined shape picks it too, unless that part was cut away.
+  @override
+  bool hitBy(Offset p, double radius) =>
+      touchedBy(p, p, radius) || (path.contains(p) && !_removed(cuts, p));
+
+  @override
+  double shareInside(List<Offset> loop) {
+    final samples = visibleSamples;
+    if (samples.isEmpty) return 0;
+    return samples.where((p) => pointInPolygon(p, loop)).length /
+        samples.length;
+  }
 
   @override
   ShapeItem transformed({
@@ -335,6 +577,7 @@ final class ShapeItem extends BoardItem {
     color: color,
     width: width * scale,
     filled: filled,
+    cuts: [for (final c in cuts) c.transformed(delta, scale, origin)],
   );
 
   @override
@@ -346,6 +589,7 @@ final class ShapeItem extends BoardItem {
     'color': _colorJson(color),
     'width': _round(width, 100),
     if (filled) 'filled': true,
+    if (cuts.isNotEmpty) 'cuts': [for (final c in cuts) c.toJson()],
   };
 
   factory ShapeItem.fromJson(Map<String, dynamic> json) {
@@ -360,6 +604,7 @@ final class ShapeItem extends BoardItem {
       color: _colorFrom(json['color']),
       width: _num(json, 'width', min: 0),
       filled: json['filled'] == true,
+      cuts: _cutsFrom(json['cuts']),
     );
   }
 }
@@ -376,6 +621,7 @@ final class LineItem extends BoardItem {
     this.startTip = false,
     this.endTip = false,
     this.curve = 0,
+    this.cuts = const [],
   });
 
   final Offset a, b;
@@ -385,6 +631,9 @@ final class LineItem extends BoardItem {
 
   /// How far the middle bends sideways, as a share of the length (0 = straight).
   final double curve;
+
+  /// Parts rubbed out or cut away.
+  final List<Cut> cuts;
 
   /// Control point of the quadratic curve (the midpoint when straight).
   Offset get control {
@@ -408,18 +657,55 @@ final class LineItem extends BoardItem {
   /// Size of the arrow heads.
   double get tipLength => math.max(12, width * 4);
 
-  @override
-  Rect get bounds {
+  double get _pad => width / 2 + (startTip || endTip ? tipLength / 2 : 0);
+
+  /// The area of the whole line with its arrow heads, cuts or not.
+  Rect get wholeBounds {
     var r = Rect.fromPoints(a, b);
     for (final p in samples()) {
       r = r.expandToInclude(Rect.fromPoints(p, p));
     }
-    return r.inflate(width / 2 + (startTip || endTip ? tipLength / 2 : 0));
+    return r.inflate(_pad);
   }
 
   @override
+  Rect get bounds =>
+      cuts.isEmpty ? wholeBounds : _boundsOf(visibleSamples, _pad);
+
+  List<Offset> get _allSamples =>
+      _lineSamples[this] ??= densify(samples(), null, 2).$1;
+
+  /// Points along the line, every 2 units, that are still there.
+  List<Offset> get visibleSamples => cuts.isEmpty
+      ? _allSamples
+      : _lineVisible[this] ??= [
+          for (final p in _allSamples)
+            if (!_removed(cuts, p)) p,
+        ];
+
+  LineItem withCut(Cut cut) => withCuts([...cuts, cut]);
+
+  LineItem withCuts(List<Cut> cuts) => LineItem(
+    a: a,
+    b: b,
+    color: color,
+    width: width,
+    startTip: startTip,
+    endTip: endTip,
+    curve: curve,
+    cuts: cuts,
+  );
+
+  @override
   bool touchedBy(Offset from, Offset to, double radius) {
-    final s = samples(), reach = radius + width / 2;
+    final reach = radius + width / 2;
+    if (cuts.isNotEmpty) {
+      for (final p in visibleSamples) {
+        if (distanceToSegment(p, from, to) <= reach) return true;
+      }
+      return false;
+    }
+    final s = samples();
     for (var i = 1; i < s.length; i++) {
       if (segmentDistance(s[i - 1], s[i], from, to) <= reach) return true;
     }
@@ -428,7 +714,8 @@ final class LineItem extends BoardItem {
 
   @override
   double shareInside(List<Offset> loop) {
-    final (pts, _) = densify(samples(), null, 2);
+    final pts = visibleSamples;
+    if (pts.isEmpty) return 0;
     return pts.where((p) => pointInPolygon(p, loop)).length / pts.length;
   }
 
@@ -445,6 +732,7 @@ final class LineItem extends BoardItem {
     startTip: startTip,
     endTip: endTip,
     curve: curve,
+    cuts: [for (final c in cuts) c.transformed(delta, scale, origin)],
   );
 
   @override
@@ -457,6 +745,7 @@ final class LineItem extends BoardItem {
     if (startTip) 'startTip': true,
     if (endTip) 'endTip': true,
     if (curve != 0) 'curve': _round(curve, 1000),
+    if (cuts.isNotEmpty) 'cuts': [for (final c in cuts) c.toJson()],
   };
 
   factory LineItem.fromJson(Map<String, dynamic> json) => LineItem(
@@ -467,6 +756,7 @@ final class LineItem extends BoardItem {
     startTip: json['startTip'] == true,
     endTip: json['endTip'] == true,
     curve: json['curve'] is num ? (json['curve'] as num).toDouble() : 0,
+    cuts: _cutsFrom(json['cuts']),
   );
 }
 

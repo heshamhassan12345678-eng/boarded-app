@@ -167,4 +167,68 @@ void main() {
     await tester.pump();
     expect(r.selection.items, isEmpty);
   });
+
+  testWidgets(
+    'the lasso cuts a line at the loop and moves only that part; one undo puts it back',
+    (tester) async {
+      final original = Stroke(
+        kind: StrokeKind.pen,
+        color: const Color(0xFF000000),
+        width: 3,
+        points: const [Offset(100, 300), Offset(500, 300)],
+      );
+      final r = await pump(tester, items: [original]);
+      r.tools.selectMode = SelectMode.lasso;
+      await drag(tester, const [
+        Offset(250, 250),
+        Offset(350, 250),
+        Offset(350, 350),
+        Offset(250, 350),
+        Offset(250, 255),
+      ]);
+      expect(r.content.items, hasLength(3));
+      final chosen = r.selection.items.single as Stroke;
+      expect(chosen.points.first.dx, closeTo(250, 2));
+      expect(chosen.points.last.dx, closeTo(350, 2));
+      await drag(tester, const [
+        Offset(300, 300),
+        Offset(300, 340),
+        Offset(300, 400),
+      ]);
+      final moved = r.selection.items.single as Stroke;
+      expect(moved.points.first.dy, closeTo(400, 1));
+      expect(r.content.items, hasLength(3));
+      r.content.undo();
+      expect(r.content.items.single, same(original));
+      r.content.undo(); // the step that put the line on the page: no other step
+      expect(r.content.items, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'letting go of a lasso cut without changing it leaves the line whole',
+    (tester) async {
+      final original = Stroke(
+        kind: StrokeKind.pen,
+        color: const Color(0xFF000000),
+        width: 3,
+        points: const [Offset(100, 300), Offset(500, 300)],
+      );
+      final r = await pump(tester, items: [original]);
+      r.tools.selectMode = SelectMode.lasso;
+      await drag(tester, const [
+        Offset(250, 250),
+        Offset(350, 250),
+        Offset(350, 350),
+        Offset(250, 350),
+        Offset(250, 255),
+      ]);
+      expect(r.content.items, hasLength(3));
+      await tester.tapAt(const Offset(700, 100));
+      await tester.pump();
+      expect(r.content.items.single, same(original));
+      r.content.undo(); // the step that put the line on the page: no other step
+      expect(r.content.items, isEmpty);
+    },
+  );
 }

@@ -41,7 +41,7 @@ enum Tool {
 enum EraserMode {
   part('Part eraser', 'Removes a whole stroke or shape'),
   lasso('Lasso eraser', 'Removes what you draw a loop around'),
-  pixel('Pixel eraser', 'Rubs out only where it touches');
+  pixel('Pixel eraser', 'Rubs out lines and shapes where it touches');
 
   const EraserMode(this.label, this.detail);
 
@@ -98,8 +98,8 @@ enum ShapeTool {
 
 /// Select tool modes (concept: "Choose from lasso select or part select").
 enum SelectMode {
-  part('Tap to select'),
-  lasso('Lasso select');
+  part('Tap or drag a box to select'),
+  lasso('Lasso: cut out what you circle');
 
   const SelectMode(this.label);
   final String label;
