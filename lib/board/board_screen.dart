@@ -1,6 +1,12 @@
+import 'dart:ui' show AppExitResponse;
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../drawing/drawing_surface.dart';
+import '../storage/board_store.dart';
 import '../theme.dart';
+import '../tools/eraser_panel.dart';
 import '../tools/tool.dart';
 import '../tools/toolbar.dart';
 import '../widgets/controls.dart';
@@ -10,7 +16,10 @@ import 'page_switcher.dart';
 
 /// The main board (concept: "First: Main Board").
 class BoardScreen extends StatefulWidget {
-  const BoardScreen({super.key});
+  const BoardScreen({super.key, required this.store});
+
+  /// Where the board is loaded from and autosaved to.
+  final BoardStore store;
 
   @override
   State<BoardScreen> createState() => _BoardScreenState();
@@ -18,14 +27,105 @@ class BoardScreen extends StatefulWidget {
 
 class _BoardScreenState extends State<BoardScreen> {
   final _scaffold = GlobalKey<ScaffoldState>();
-  final _document = BoardDocument();
   final _tools = ToolController();
+  final _eraserLink = LayerLink();
+  BoardDocument _document = BoardDocument();
+  Autosave? _autosave;
+  late final AppLifecycleListener _lifecycle;
+  bool _loaded = false;
+  bool _eraserPanel = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      // Save before the system may stop the app (Android, iOS) or on desktop exit.
+      onHide: _flush,
+      onPause: _flush,
+      onDetach: _flush,
+      onExitRequested: () async {
+        await _autosave?.flush();
+        return AppExitResponse.exit;
+      },
+    );
+    _load();
+  }
+
+  void _flush() => _autosave?.flush();
+
+  Future<void> _load() async {
+    BoardDocument? loaded;
+    var canSave = true;
+    try {
+      final json = await widget.store.load();
+      if (json != null) loaded = BoardDocument.fromJson(json);
+    } catch (e) {
+      // Unreadable, damaged or saved by a newer version: keep the old file, start fresh.
+      debugPrint('Boarded: the saved board could not be opened ($e).');
+      try {
+        await widget.store.setAside();
+      } catch (e) {
+        // It cannot even be moved: do not save over it this session.
+        debugPrint(
+          'Boarded: could not set the old board aside ($e); not saving.',
+        );
+        canSave = false;
+      }
+    }
+    if (!mounted) {
+      loaded?.dispose();
+      return;
+    }
+    setState(() {
+      if (loaded != null) {
+        _document.dispose();
+        _document = loaded;
+      }
+      _loaded = true;
+    });
+    if (canSave) {
+      _autosave = Autosave(_document, widget.store);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 10),
+          content: Text(
+            'Boarded could not open its saved board. To keep it safe, '
+            'this session will not be saved.',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _autosave?.flush();
+    _autosave?.dispose();
     _document.dispose();
     _tools.dispose();
     super.dispose();
+  }
+
+  void _toolTapped(Tool tool) {
+    if (tool == Tool.eraser && _tools.tool == Tool.eraser) {
+      setState(() => _eraserPanel = !_eraserPanel);
+      return;
+    }
+    _tools.choose(tool);
+    setState(() => _eraserPanel = false);
+    if (!tool.ready) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('${tool.label} arrives in a later beta.')),
+        );
+    }
+  }
+
+  void _closePanels() {
+    if (_eraserPanel) setState(() => _eraserPanel = false);
   }
 
   void _openPdfMode() {
@@ -35,54 +135,133 @@ class _BoardScreenState extends State<BoardScreen> {
     );
   }
 
+  void _undo() => _document.currentPage.content.undo();
+  void _redo() => _document.currentPage.content.redo();
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       key: _scaffold,
       backgroundColor: BoardedColors.board,
       endDrawer: ActionsDrawer(onPdfMode: _openPdfMode),
-      drawerEdgeDragWidth: 28,
+      // The right edge is for drawing; the grey handle opens the menu.
+      drawerEdgeDragWidth: 0,
       body: SafeArea(
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: ColoredBox(color: BoardedColors.board),
-            ),
-            Positioned(
-              left: 12,
-              top: 12,
-              bottom: 76, // keep clear of the zoom and undo/redo pills
-              child: Center(child: Toolbar(tools: _tools)),
-            ),
-            const Positioned(
-              left: 12,
-              bottom: 12,
-              child: Row(
-                children: [
-                  ZoomPill(zoom: 1),
-                  SizedBox(width: 10),
-                  UndoRedoPill(),
-                ],
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyZ, control: true):
+                _undo,
+            const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): _undo,
+            const SingleActivator(
+              LogicalKeyboardKey.keyZ,
+              control: true,
+              shift: true,
+            ): _redo,
+            const SingleActivator(
+              LogicalKeyboardKey.keyZ,
+              meta: true,
+              shift: true,
+            ): _redo,
+            const SingleActivator(LogicalKeyboardKey.keyY, control: true):
+                _redo,
+          },
+          child: Focus(
+            autofocus: true,
+            child: LayoutBuilder(
+              builder: (context, box) => ListenableBuilder(
+                listenable: _document,
+                builder: (context, _) => _board(box.biggest),
               ),
             ),
-            Positioned(
-              right: 12,
-              bottom: 12,
-              child: PageSwitcher(document: _document),
-            ),
-            Positioned(
-              right: 0,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: ActionsHandle(
-                  onOpen: () => _scaffold.currentState!.openEndDrawer(),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _board(Size size) {
+    final page = _document.currentPage;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !_loaded,
+            child: DrawingSurface(
+              key: ObjectKey(page),
+              content: page.content,
+              viewport: page.viewport,
+              tools: _tools,
+              onTouched: _closePanels,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 12,
+          top: 12,
+          bottom: 76, // keep clear of the zoom and undo/redo pills
+          child: Center(
+            child: Toolbar(
+              tools: _tools,
+              onTap: _toolTapped,
+              eraserLink: _eraserLink,
+            ),
+          ),
+        ),
+        if (_eraserPanel)
+          Positioned(
+            left: 0,
+            top: 0,
+            child: CompositedTransformFollower(
+              link: _eraserLink,
+              targetAnchor: Alignment.centerRight,
+              followerAnchor: Alignment.centerLeft,
+              offset: const Offset(14, 0),
+              child: EraserPanel(
+                tools: _tools,
+                onChosen: () => setState(() => _eraserPanel = false),
+              ),
+            ),
+          ),
+        Positioned(
+          left: 12,
+          bottom: 12,
+          child: Row(
+            children: [
+              ListenableBuilder(
+                listenable: page.viewport,
+                builder: (context, _) => ZoomPill(
+                  zoom: page.viewport.scale,
+                  onReset: () =>
+                      page.viewport.resetZoom(size.center(Offset.zero)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              ListenableBuilder(
+                listenable: page.content,
+                builder: (context, _) => UndoRedoPill(
+                  onUndo: page.content.canUndo ? page.content.undo : null,
+                  onRedo: page.content.canRedo ? page.content.redo : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          right: 12,
+          bottom: 12,
+          child: PageSwitcher(document: _document),
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          child: Center(
+            child: ActionsHandle(
+              onOpen: () => _scaffold.currentState!.openEndDrawer(),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

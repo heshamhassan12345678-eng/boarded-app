@@ -1,18 +1,29 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Very early beta (0.1.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.2.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
-![The main board on a tablet](docs/screenshots/board-tablet.png)
+![Drawing on the board: pen, stylus pressure, highlighter, a cut from the pixel eraser, the eraser types](docs/screenshots/board-drawing.png)
 
 ## Status
 
 | | |
 |---|---|
-| Done | The concept's layout: toolbar with the tool art, the chosen pen/marker grows and takes its colour, zoom and undo/redo pills, page switcher (no page before page 1; a new page after the last), actions menu on the right edge with **PDF mode** |
-| Next | Drawing (pen, highlighter, three erasers, undo/redo, two-finger zoom and pan), then tool panels, geometry tools and PDF mode |
+| Done | **Drawing:** pen (follows stylus pressure), highlighter, the three erasers (part, lasso, pixel), undo/redo, two-finger zoom and move, pages that keep their drawings, autosave. The concept's layout: toolbar, zoom and undo/redo, page switcher, actions menu |
+| Next | Tool panels (colours, weight, select, shapes, arrows, text, the More menu with a calculator), then geometry tools and 3D shapes, then PDF mode with split screen |
 
-The full plan, with the reasoning and the open questions, is in [docs/PLAN.md](docs/PLAN.md).
+The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/PLAN.md).
+
+## Using it
+
+- **Draw** with one finger, a stylus or the mouse. **Zoom and move** with two fingers; on a computer, scroll to move,
+  Ctrl (or Cmd) + scroll to zoom, or drag with the right mouse button. Tap the **100%** pill to go back to 100%.
+- **Erasers:** tap the eraser, then tap it again to choose *Part* (whole strokes), *Lasso* (draw a loop around what
+  should go) or *Pixel* (rubs out only where it touches). The back end of a stylus erases too.
+- **Palm rejection:** once you write with a stylus, fingers move the board instead of drawing, so a resting hand
+  leaves no marks. (Restart the app to draw with fingers again; a setting for this comes later.)
+- **Undo / redo:** the pills, or Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac).
+- Everything is saved automatically on the device.
 
 ## Download
 
@@ -45,7 +56,7 @@ Needs Flutter 3.50.1 (Dart 3.14).
 
 ```sh
 flutter pub get
-flutter test                      # 24 tests
+flutter test                      # 82 tests
 flutter analyze
 dart format lib test
 flutter run                       # on a connected device or this desktop

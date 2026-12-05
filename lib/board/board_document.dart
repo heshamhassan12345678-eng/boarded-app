@@ -1,7 +1,59 @@
+import 'dart:ui' show Offset;
+
 import 'package:flutter/foundation.dart';
 
-/// One page of the board. Strokes, shapes and text arrive with the drawing milestone.
-class BoardPage {}
+import '../drawing/page_content.dart';
+import '../drawing/stroke.dart';
+import '../drawing/zoom_pan.dart';
+
+/// One page of the board: what is drawn on it and how far it is zoomed and moved.
+class BoardPage {
+  BoardPage({PageContent? content, ZoomPan? viewport})
+    : content = content ?? PageContent(),
+      viewport = viewport ?? ZoomPan();
+
+  final PageContent content;
+  final ZoomPan viewport;
+
+  Map<String, dynamic> toJson() => {
+    'view': {
+      'scale': viewport.scale,
+      'x': viewport.offset.dx,
+      'y': viewport.offset.dy,
+    },
+    'strokes': [for (final s in content.items) s.toJson()],
+  };
+
+  factory BoardPage.fromJson(Map<String, dynamic> json) {
+    final view = json['view'], strokes = json['strokes'];
+    if (view is! Map || strokes is! List) {
+      throw FormatException('not a page: $json');
+    }
+    final scale = view['scale'], x = view['x'], y = view['y'];
+    if (scale is! num || x is! num || y is! num) {
+      throw FormatException('bad view: $view');
+    }
+    return BoardPage(
+      content: PageContent([
+        for (final s in strokes)
+          Stroke.fromJson(Map<String, dynamic>.from(s as Map)),
+      ]),
+      viewport: ZoomPan(
+        scale: scale.toDouble(),
+        offset: Offset(x.toDouble(), y.toDouble()),
+      ),
+    );
+  }
+
+  void dispose() {
+    content.dispose();
+    viewport.dispose();
+  }
+}
+
+class _Signal extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
 
 /// The pages of the main board and which one is showing.
 ///
@@ -9,25 +61,85 @@ class BoardPage {}
 ///  * "If no page before, does nothing."
 ///  * "If no page after, makes a new one."
 class BoardDocument extends ChangeNotifier {
-  BoardDocument() : _pages = [BoardPage()];
+  BoardDocument({List<BoardPage>? pages, int pageIndex = 0})
+    : _pages = pages ?? [BoardPage()],
+      _index = pageIndex {
+    if (_pages.isEmpty) throw ArgumentError('a board has at least one page');
+    _index = _index.clamp(0, _pages.length - 1);
+    _pages.forEach(_watch);
+  }
+
+  static const String format = 'boarded-board';
+  static const int version = 1;
 
   final List<BoardPage> _pages;
-  int _index = 0;
+  int _index;
+  final _Signal _edits = _Signal();
 
   int get pageCount => _pages.length;
   int get pageIndex => _index;
   BoardPage get currentPage => _pages[_index];
   BoardPage pageAt(int index) => _pages[index];
 
+  /// Fires on anything worth saving: drawing, undo, zoom and moves, page changes.
+  Listenable get edits => _edits;
+
+  void _watch(BoardPage page) {
+    page.content.addListener(_edits.ping);
+    page.viewport.addListener(_edits.ping);
+  }
+
   void previousPage() {
     if (_index == 0) return;
     _index--;
     notifyListeners();
+    _edits.ping();
   }
 
   void nextPage() {
-    if (_index == _pages.length - 1) _pages.add(BoardPage());
+    if (_index == _pages.length - 1) {
+      final page = BoardPage();
+      _watch(page);
+      _pages.add(page);
+    }
     _index++;
     notifyListeners();
+    _edits.ping();
+  }
+
+  Map<String, dynamic> toJson() => {
+    'format': format,
+    'version': version,
+    'pageIndex': _index,
+    'pages': [for (final p in _pages) p.toJson()],
+  };
+
+  factory BoardDocument.fromJson(Map<String, dynamic> json) {
+    final pages = json['pages'], index = json['pageIndex'];
+    if (json['format'] != format ||
+        json['version'] is! int ||
+        (json['version'] as int) > version ||
+        pages is! List ||
+        pages.isEmpty) {
+      throw const FormatException(
+        'not a Boarded board, or made by a newer version',
+      );
+    }
+    return BoardDocument(
+      pages: [
+        for (final p in pages)
+          BoardPage.fromJson(Map<String, dynamic>.from(p as Map)),
+      ],
+      pageIndex: index is int ? index : 0,
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final p in _pages) {
+      p.dispose();
+    }
+    _edits.dispose();
+    super.dispose();
   }
 }

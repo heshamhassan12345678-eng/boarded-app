@@ -1,18 +1,53 @@
+import 'dart:io';
+
 import 'package:boarded/app.dart';
+import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/tools/tool.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<void> pumpApp(
+/// A store whose file cannot be read; optionally it cannot be moved aside either.
+class BrokenStore extends MemoryBoardStore {
+  BrokenStore({this.canSetAside = true});
+  final bool canSetAside;
+
+  @override
+  Future<Map<String, dynamic>?> load() async =>
+      throw const FileSystemException('permission denied');
+
+  @override
+  Future<void> setAside() async {
+    if (!canSetAside) throw const FileSystemException('read-only');
+    await super.setAside();
+  }
+}
+
+Future<MemoryBoardStore> pumpApp(
   WidgetTester tester, {
   Size size = const Size(1280, 800),
+  MemoryBoardStore? store,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const BoardedApp());
+  final s = store ?? MemoryBoardStore();
+  await tester.pumpWidget(BoardedApp(store: s));
+  await tester.pump();
+  return s;
+}
+
+/// Draws a line in the free middle of the board.
+Future<void> drawLine(WidgetTester tester, {double y = 300}) async {
+  final g = await tester.startGesture(Offset(500, y));
+  await g.moveTo(Offset(600, y + 20));
+  await g.moveTo(Offset(700, y));
+  await g.up();
   await tester.pump();
 }
+
+bool enabled(WidgetTester tester, String key) =>
+    iconButton(tester, key).onPressed != null;
 
 IconButton iconButton(WidgetTester tester, String key) =>
     tester.widget<IconButton>(
@@ -136,4 +171,180 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('tool-more')), findsOneWidget);
   });
+
+  testWidgets('drawing makes undo work; undo and redo from the pills', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await drawLine(tester);
+    expect(enabled(tester, 'undo'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('undo')));
+    await tester.pump();
+    expect(enabled(tester, 'undo'), isFalse);
+    expect(enabled(tester, 'redo'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('redo')));
+    await tester.pump();
+    expect(enabled(tester, 'undo'), isTrue);
+  });
+
+  testWidgets('Ctrl+Z and Ctrl+Shift+Z undo and redo', (tester) async {
+    await pumpApp(tester);
+    await drawLine(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(enabled(tester, 'undo'), isFalse);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(enabled(tester, 'undo'), isTrue);
+  });
+
+  testWidgets('each page keeps its own drawing', (tester) async {
+    await pumpApp(tester);
+    await drawLine(tester);
+    await tester.tap(find.byKey(const ValueKey('page-next')));
+    await tester.pump();
+    expect(enabled(tester, 'undo'), isFalse, reason: 'the new page is empty');
+    await tester.tap(find.byKey(const ValueKey('page-previous')));
+    await tester.pump();
+    expect(
+      enabled(tester, 'undo'),
+      isTrue,
+      reason: 'page 1 still has its line',
+    );
+  });
+
+  testWidgets(
+    'the zoom pill follows two-finger zoom and resets to 100% when tapped',
+    (tester) async {
+      await pumpApp(tester);
+      final a = await tester.startGesture(const Offset(600, 400), pointer: 1);
+      final b = await tester.startGesture(const Offset(700, 400), pointer: 2);
+      await a.moveTo(const Offset(550, 400));
+      await b.moveTo(const Offset(750, 400));
+      await a.up();
+      await b.up();
+      await tester.pump();
+      expect(find.text('200%'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('zoom-label')));
+      await tester.pump();
+      expect(find.text('100%'), findsOneWidget);
+    },
+  );
+
+  testWidgets('tapping the chosen eraser again shows the three eraser types', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-eraser')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pixel eraser'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('tool-eraser')));
+    await tester.pumpAndSettle();
+    expect(find.text('Part eraser'), findsOneWidget);
+    expect(find.text('Lasso eraser'), findsOneWidget);
+    await tester.tap(find.text('Pixel eraser'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pixel eraser'), findsNothing, reason: 'the panel closes');
+    await tester.tap(find.byKey(const ValueKey('tool-eraser')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('eraser-mode-pixel'))),
+      isSemantics(isSelected: true),
+    );
+  });
+
+  testWidgets('tools that are not built yet say when they come', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-text')));
+    await tester.pump();
+    expect(find.text('Text arrives in a later beta.'), findsOneWidget);
+  });
+
+  testWidgets('autosaves shortly after drawing', (tester) async {
+    final store = await pumpApp(tester);
+    await drawLine(tester);
+    expect(store.saves, 0);
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(store.saves, 1);
+    final pages = store.saved!['pages'] as List;
+    expect((pages.single as Map)['strokes'], hasLength(1));
+  });
+
+  testWidgets('opens the saved board where it was left', (tester) async {
+    final saved = MemoryBoardStore({
+      'format': 'boarded-board',
+      'version': 1,
+      'pageIndex': 1,
+      'pages': [
+        {
+          'view': {'scale': 1, 'x': 0, 'y': 0},
+          'strokes': [],
+        },
+        {
+          'view': {'scale': 1.5, 'x': 0, 'y': 0},
+          'strokes': [
+            {
+              'kind': 'pen',
+              'color': '#FF000000',
+              'width': 3,
+              'points': [1, 1, 50, 50],
+            },
+          ],
+        },
+      ],
+    });
+    await pumpApp(tester, store: saved);
+    await tester.pump();
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('150%'), findsOneWidget);
+    expect(enabled(tester, 'undo'), isFalse, reason: 'history starts fresh');
+  });
+
+  testWidgets('a board from a newer version is set aside, not overwritten', (
+    tester,
+  ) async {
+    final saved = MemoryBoardStore({
+      'format': 'boarded-board',
+      'version': 99,
+      'pages': [],
+    });
+    await pumpApp(tester, store: saved);
+    await tester.pump();
+    expect(saved.setAsideCount, 1);
+    expect(find.text('1 / 1'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a board that cannot be read is moved aside before anything is saved',
+    (tester) async {
+      final store = BrokenStore();
+      await pumpApp(tester, store: store);
+      await tester.pump();
+      expect(store.setAsideCount, 1);
+    },
+  );
+
+  testWidgets(
+    'if the old board cannot even be moved aside, nothing overwrites it',
+    (tester) async {
+      final store = BrokenStore(canSetAside: false);
+      await pumpApp(tester, store: store);
+      await tester.pump();
+      expect(
+        find.textContaining('could not open its saved board'),
+        findsOneWidget,
+      );
+      await drawLine(tester);
+      await tester.pump(const Duration(seconds: 2));
+      expect(store.saves, 0);
+    },
+  );
 }

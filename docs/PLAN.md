@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1 (assets) and M2 (app shell + builds) are done.** Drawing starts at M3. Answers to the open questions are in section 5.
+Status: **M1 (assets), M2 (app shell + builds) and M3 (drawing) are done.** Tool panels (M4) are next. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -36,6 +36,7 @@ Every control in the annotated sketch, with what it does:
 | Actions menu (right edge) | Handle on the right edge; first item **PDF mode** | **M2** handle and menu; PDF from M6 |
 | Gestures | "Zoom in or out with two fingers and move with two fingers" | M3 |
 | PDF picker | "Shows all PDFs on the device"; tile = thumbnail + name | M6 |
+| Split screen (actions menu) | Your request: board on the left or right half, PDF picker then the PDF on the other half, draggable divider, pens and every tool usable on both sides | M6 |
 
 ## 2. Decisions and why
 
@@ -85,13 +86,21 @@ Each milestone ends with green CI and installable builds for all six platforms.
 |---|---|---|
 | M1 ✅ | Assets usable | Cut-outs have no halo, SVGs match the art (IoU ≥ 0.995), tint model reproduces the yellow marker. `tool/assets/test_assets.py` 9/9 |
 | M2 ✅ | App shell + builds | Concept layout, page rules, tool choice + tint, actions menu. 24 tests. CI + build workflow for 6 platforms |
-| M3 | Drawing | Pen (pressure), marker, 3 erasers, undo/redo, two-finger zoom/pan with live zoom %, pages keep their content, autosave |
+| M3 ✅ | Drawing | Pen (pressure), marker, 3 erasers, undo/redo (pills and Ctrl/Cmd+Z), two-finger zoom/pan with live zoom %, mouse wheel and trackpad, pages keep their content, autosave with crash-safe writes. Built as one reusable surface so PDF pages and split screen use the same tools. 82 tests |
 | M4 | Tool panels | Colour grid + custom colours + eyedropper + weight; select (lasso/part) with move, copy, delete; flat shapes; arrow settings; text tool and bar; More menu with the calculator |
 | M5 | Geometry | Ruler you can draw along, protractor, set square, compass; 3D shapes (resizable, dashed hidden edges) |
-| M6 | PDF | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery |
-| M7 | Polish → v0.2.0 | Smart Drawing (shape recognition), export PNG/PDF, page backgrounds (plain/grid/lines), app icon, settings, tested on a tablet |
+| M6 | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
+| M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, page backgrounds (plain/grid/lines), settings (including drawing with fingers after a stylus), tested on a tablet |
 
 ## 4. Choices I made where the concept is silent (easy to change)
+- Drawing: one finger draws, two fingers zoom and move. **After a stylus is used, fingers only move the board**
+  (palm rejection) until the app restarts; a setting to change this comes in M7.
+- The back end of a stylus erases whole strokes.
+- Erasers: tap the eraser again to open the three types; the panel closes when you draw.
+- Tools not built yet (select, text, shapes, arrow, ruler, More) say when they arrive, and meanwhile move the board.
+- The right-edge swipe no longer opens the actions menu (it would fight with drawing near the edge); the grey handle does.
+- Autosave one second after the last change and whenever the app goes to the background. A board that cannot be
+  read, or was saved by a newer version, is kept aside instead of being overwritten.
 - The pen is chosen when the app opens, in black.
 - The page switcher shows "2 / 3" between the arrows (the sketch shows arrows only), and the previous arrow is dimmed on page 1.
 - The highlighter is drawn at 40.5% opacity: the opacity the reference panel itself uses, measured from it.
@@ -106,6 +115,8 @@ Each milestone ends with green CI and installable builds for all six platforms.
 - **Shapes**: also 3D shapes (listed in the table above).
 - **App icon**: no design yet. The Flutter placeholder stays until there is one (M7).
 - **Repository**: public, so GitHub Actions builds cost nothing.
+- **Split screen** (2026-12-05): a draggable divider; the toolbar and every tool work on both the board and the PDF side.
+- **Name**: the app is called **Boarded**. **Icon**: your design, cleaned up and fitted for every platform (`design/icon/`).
 
 ## 6. Risks
 - A free Apple ID means 7-day iOS installs. AltStore refreshes them; a paid developer account would remove the limit.

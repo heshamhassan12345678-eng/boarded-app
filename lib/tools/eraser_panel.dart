@@ -1,0 +1,90 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme.dart';
+import '../widgets/controls.dart';
+import 'tool.dart';
+
+/// Next to the eraser (concept: "Choose from the three eraser types").
+class EraserPanel extends StatelessWidget {
+  const EraserPanel({super.key, required this.tools, required this.onChosen});
+
+  final ToolController tools;
+  final VoidCallback onChosen;
+
+  @override
+  Widget build(BuildContext context) => Pill(
+    padding: const EdgeInsets.all(6),
+    child: IntrinsicWidth(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final mode in EraserMode.values)
+            _Option(
+              key: ValueKey('eraser-mode-${mode.name}'),
+              mode: mode,
+              chosen: tools.eraserMode == mode,
+              onTap: () {
+                tools.eraserMode = mode;
+                onChosen();
+              },
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Option extends StatelessWidget {
+  const _Option({
+    super.key,
+    required this.mode,
+    required this.chosen,
+    required this.onTap,
+  });
+
+  final EraserMode mode;
+  final bool chosen;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    selected: chosen,
+    label: mode.label,
+    excludeSemantics: true,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(9),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: chosen ? BoardedColors.panelRaised : null,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              mode.label,
+              style: TextStyle(
+                color: chosen ? BoardedColors.accent : BoardedColors.onPanel,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              mode.detail,
+              style: const TextStyle(
+                color: BoardedColors.onPanelMuted,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

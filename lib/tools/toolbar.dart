@@ -13,9 +13,20 @@ import 'tool_tint.dart';
 /// left edge. The chosen one grows a little; the pen and marker also take
 /// their colour (concept: "it becomes a bit bigger and gets the chosen colour").
 class Toolbar extends StatelessWidget {
-  const Toolbar({super.key, required this.tools});
+  const Toolbar({
+    super.key,
+    required this.tools,
+    required this.onTap,
+    required this.eraserLink,
+  });
 
   final ToolController tools;
+
+  /// A tool was tapped (the board screen chooses it, or opens its panel).
+  final ValueChanged<Tool> onTap;
+
+  /// Where the eraser panel attaches.
+  final LayerLink eraserLink;
 
   static const double width = 52;
   static const double chosenScale = 1.18;
@@ -45,7 +56,10 @@ class Toolbar extends StatelessWidget {
                   'marker',
                   ToolTint(tools.markerColor, markerShading),
                 ),
-                _artTool(Tool.eraser, 'eraser', null),
+                CompositedTransformTarget(
+                  link: eraserLink,
+                  child: _artTool(Tool.eraser, 'eraser', null),
+                ),
                 _artTool(Tool.ruler, 'ruler', null),
                 _iconTool(Tool.text, 'text'),
                 _iconTool(Tool.shapes, 'shapes'),
@@ -65,7 +79,7 @@ class Toolbar extends StatelessWidget {
     return _ToolButton(
       tool: tool,
       chosen: chosen,
-      onTap: () => tools.choose(tool),
+      onTap: () => onTap(tool),
       child: SizedBox(
         height: 40,
         child: Center(
@@ -94,7 +108,7 @@ class Toolbar extends StatelessWidget {
     return _ToolButton(
       tool: tool,
       chosen: chosen,
-      onTap: () => tools.choose(tool),
+      onTap: () => onTap(tool),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 5),
         child: Align(

@@ -36,6 +36,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   flutter_svg: ^2.5.1
   pdfrx: ^3.2.0
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
