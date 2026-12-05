@@ -1,4 +1,4 @@
-**Very early beta.** The board layout, tools bar and page switching are in; drawing comes next.
+**Early beta 0.3.0: the tools.** Colours, custom colours and an eyedropper, weight, select (move, resize, duplicate, delete), 20 shapes, arrows, text (English, Arabic and more), and the 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, insert image, random name picker, dice. On computers Boarded fills the screen, opens only once, and has a red Exit button. Smoother toolbar icons.
 
 ### Which file do I download?
 

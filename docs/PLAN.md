@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1 (assets), M2 (app shell + builds) and M3 (drawing) are done.** Tool panels (M4) are next. Answers to the open questions are in section 5.
+Status: **M1 (assets), M2 (app shell + builds), M3 (drawing) and M4 (tools) are done.** Geometry tools and 3D shapes (M5) are next. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -87,17 +87,28 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | M1 ✅ | Assets usable | Cut-outs have no halo, SVGs match the art (IoU ≥ 0.995), tint model reproduces the yellow marker. `tool/assets/test_assets.py` 9/9 |
 | M2 ✅ | App shell + builds | Concept layout, page rules, tool choice + tint, actions menu. 24 tests. CI + build workflow for 6 platforms |
 | M3 ✅ | Drawing | Pen (pressure), marker, 3 erasers, undo/redo (pills and Ctrl/Cmd+Z), two-finger zoom/pan with live zoom %, mouse wheel and trackpad, pages keep their content, autosave with crash-safe writes. Built as one reusable surface so PDF pages and split screen use the same tools. 82 tests |
-| M4 | Tool panels | Colour grid + custom colours + eyedropper + weight; select (lasso/part) with move, copy, delete; flat shapes; arrow settings; text tool and bar; More menu with the calculator |
+| M4 ✅ | Tools | Pen and highlighter panels (24 + 6 colours, custom colours, eyedropper, weight); select (tap, box, lasso) with move, resize, duplicate, delete; 20 flat shapes with fill; arrows (weight, one or both ends, colour); text (Inter / Noto Sans Arabic, right-to-left, size, colour, B I U S); 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, insert image, random name picker, dice. Computers: one copy at a time, full screen, red Exit. Smoother toolbar art and icons. 142 tests |
 | M5 | Geometry | Ruler you can draw along, protractor, set square, compass; 3D shapes (resizable, dashed hidden edges) |
 | M6 | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
 | M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, page backgrounds (plain/grid/lines), settings (including drawing with fingers after a stylus), tested on a tablet |
+| M8 | Independent installer | Your request (2026-12-05): an installer of our own. What it should do is still to agree (see section 5) |
 
 ## 4. Choices I made where the concept is silent (easy to change)
 - Drawing: one finger draws, two fingers zoom and move. **After a stylus is used, fingers only move the board**
   (palm rejection) until the app restarts; a setting to change this comes in M7.
 - The back end of a stylus erases whole strokes.
 - Erasers: tap the eraser again to open the three types; the panel closes when you draw.
-- Tools not built yet (select, text, shapes, arrow, ruler, More) say when they arrive, and meanwhile move the board.
+- Tools not built yet (now only the ruler) say when they arrive, and meanwhile move the board.
+- Tapping the chosen tool again opens its settings; the shapes grid opens on the first tap (a shape has to be chosen).
+- Text starts at size 28, not the concept's 16: 16 px is too small to read on a board across a classroom.
+- Shapes are drawn in the pen's colour and weight.
+- The 3-dot menu does not change the chosen tool. Its tools open as small windows over the board (drag by the title
+  bar, × closes); menus always open above them. On small screens the windows shrink to fit.
+- Calculator: degrees by default (as at school), a DEG/RAD switch. Timer: presets 1, 3, 5, 10 minutes and ±30 s;
+  it rings and turns red at zero. Sticky notes are yellow and open ready to type. Inserted pictures arrive selected.
+  The name picker skips names already picked until everyone has had a turn (can be switched off); the class list
+  is kept on the device.
+- On computers, Exit is in the 3-dot menu and also at the bottom of the actions menu.
 - The right-edge swipe no longer opens the actions menu (it would fight with drawing near the edge); the grey handle does.
 - Autosave one second after the last change and whenever the app goes to the background. A board that cannot be
   read, or was saved by a newer version, is kept aside instead of being overwritten.
@@ -113,15 +124,22 @@ Each milestone ends with green CI and installable builds for all six platforms.
   Proposed companions, to confirm or swap: **timer/stopwatch**, **sticky note**, **insert image**.
 - **Part eraser**: removes a whole stroke or a whole shape.
 - **Shapes**: also 3D shapes (listed in the table above).
-- **App icon**: no design yet. The Flutter placeholder stays until there is one (M7).
 - **Repository**: public, so GitHub Actions builds cost nothing.
 - **Split screen** (2026-12-05): a draggable divider; the toolbar and every tool work on both the board and the PDF side.
 - **More menu** (2026-12-05): 3-dot icon; calculator (scientific), timer, stopwatch, sticky notes, insert image, random name picker, dice.
 - **Text languages** (2026-12-05): English, Arabic and more. The app ships Inter (Latin, Greek, Cyrillic) and Noto Sans Arabic (right-to-left typing); other scripts use the device's own fonts.
 - **Name**: the app is called **Boarded**. **Icon**: your design, cleaned up and fitted for every platform (`design/icon/`).
+- **Computers** (2026-12-05): Windows, macOS and Linux open Boarded only once (starting it again brings the open window
+  forward), fill the whole screen, and close with a red **Exit** button in the menu on the left (the 3-dot menu).
+  Done natively in each platform's runner, without extra plugins.
+- **Toolbar** (2026-12-05): the icons looked chunky. The pen, highlighter, eraser and ruler are redrawn smoother and
+  slimmer, with light and shade (`tool/assets/draw_tools.py`; the exact traces stay in `design/tools-traced/`), and
+  the other icons use the Rounded, lighter Material Symbols.
+- **Independent installer** (2026-12-05): wanted for a next step (M8). To agree before building: one installer that
+  picks the right version for the computer, an offline installer, automatic updates, or something else.
 
 ## 6. Risks
 - A free Apple ID means 7-day iOS installs. AltStore refreshes them; a paid developer account would remove the limit.
 - Unsigned Windows and macOS builds show a warning on first start (instructions above).
-- The Android signing key exists only on the computer that made it and in the repository secrets. Back it up: if it is lost,
-  new APKs can no longer install over old ones.
+- Android APKs use the debug key until a permanent signing key is made (README, Develop). Once it exists, back it up:
+  if it is lost, new APKs can no longer install over old ones.

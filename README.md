@@ -1,16 +1,16 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.2.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.3.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
-![Drawing on the board: pen, stylus pressure, highlighter, a cut from the pixel eraser, the eraser types](docs/screenshots/board-drawing.png)
+![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
 ## Status
 
 | | |
 |---|---|
-| Done | **Drawing:** pen (follows stylus pressure), highlighter, the three erasers (part, lasso, pixel), undo/redo, two-finger zoom and move, pages that keep their drawings, autosave. The concept's layout: toolbar, zoom and undo/redo, page switcher, actions menu |
-| Next | Tool panels (colours, weight, select, shapes, arrows, text, the More menu with a calculator), then geometry tools and 3D shapes, then PDF mode with split screen |
+| Done | **Drawing:** pen (follows stylus pressure), highlighter, the three erasers (part, lasso, pixel), undo/redo, two-finger zoom and move, pages that keep their drawings, autosave. **Tools:** colours, custom colours and an eyedropper, weight, select (move, resize, duplicate, delete), 20 shapes, arrows, text (English, Arabic and more), and the 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, pictures, random name picker, dice. **Computers:** full screen, one copy at a time, red Exit button |
+| Next | Geometry tools (ruler, protractor, set square, compass) and 3D shapes, then PDF mode with split screen |
 
 The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/PLAN.md).
 
@@ -22,6 +22,17 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
   should go) or *Pixel* (rubs out only where it touches). The back end of a stylus erases too.
 - **Palm rejection:** once you write with a stylus, fingers move the board instead of drawing, so a resting hand
   leaves no marks. (Restart the app to draw with fingers again; a setting for this comes later.)
+- **Tool settings:** tap the chosen tool again. Pen and highlighter: colours, your own colours (+, or the eyedropper
+  to pick one from the board) and weight. Text: font, size, colour, bold, italic, underline, strikethrough.
+- **Select:** tap something, drag a box, or switch to lasso in its settings. Then drag to move, pull the corner to
+  resize, or use Duplicate / Delete (also Ctrl+D and the Delete key).
+- **Text:** tap the board with the text tool and type; tap elsewhere to finish. Tap text to change it. Arabic is
+  written right to left by itself.
+- **Shapes and arrows:** pick a shape (*All shapes* for more, *Fill* for solid ones) and drag it out on the board.
+- **3-dot menu:** calculator, timer, stopwatch, sticky note, insert image, random name, dice. The tools open as small
+  windows: drag them by the title bar, close them with ×.
+- **Computers:** Boarded fills the screen and opens only once. Close it with the red **Exit** button in the 3-dot
+  menu (or at the bottom of the actions menu).
 - **Undo / redo:** the pills, or Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac).
 - Everything is saved automatically on the device.
 
@@ -56,7 +67,7 @@ Needs Flutter 3.50.1 (Dart 3.14).
 
 ```sh
 flutter pub get
-flutter test                      # 82 tests
+flutter test                      # 142 tests
 flutter analyze
 dart format lib test
 flutter run                       # on a connected device or this desktop
