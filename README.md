@@ -57,6 +57,7 @@ Pick your device; each link downloads the newest version.
 
 All versions and release notes: [Releases](https://github.com/heshamhassan12345678-eng/boarded-app/releases).
 Android updates: uninstall the old version first, until the APKs have a permanent signing key (see Develop).
+Many Antiviruses tested may flag this app like Norton but don't worry the app is completely safe.
 
 ### How releases are made
 
@@ -113,3 +114,7 @@ See [design/README.md](design/README.md) for what each step does and how it was 
 
 Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0.
 PDF rendering: [pdfrx](https://pub.dev/packages/pdfrx) (PDFium). SVG: [flutter_svg](https://pub.dev/packages/flutter_svg).
+
+## Virus total
+
+Android armv8: https://www.virustotal.com/gui/file/459d13a847d2b1be8e13e7abe56982b450aa2d0d01a1b6f9395548dfcac20e7a?nocache=1
