@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:boarded/app.dart';
 import 'package:boarded/storage/board_store.dart';
+import 'package:boarded/tools/tool.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,6 +203,59 @@ void main() {
       await expectLater(
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/board-drawing.png'),
+      );
+    }),
+    skip: !_enabled,
+  );
+
+  testWidgets(
+    'shapes: all 20 shapes, arrows, and the shape panel',
+    (tester) => _withShadows(() async {
+      await _show(tester, const Size(1280, 800));
+      Future<void> openShapes() async {
+        if (find.byKey(const ValueKey('panel-shapes')).evaluate().isEmpty) {
+          await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+          await tester.pumpAndSettle();
+        }
+      }
+
+      Future<void> pick(String key) async {
+        await openShapes();
+        if (find.byKey(ValueKey(key)).evaluate().isEmpty) {
+          await tester.tap(find.text('All shapes'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+      }
+
+      var i = 0;
+      for (final shape in ShapeTool.values) {
+        if (shape == ShapeTool.heart) {
+          await openShapes();
+          await tester.tap(find.byKey(const ValueKey('shape-fill')));
+          await tester.pump();
+        }
+        await pick('shape-${shape.name}');
+        final col = i % 7, row = i ~/ 7;
+        final from = Offset(330 + col * 125.0, 90 + row * 140.0);
+        await _line(tester, [
+          from,
+          from + const Offset(50, 45),
+          from + const Offset(100, 90),
+        ]);
+        i++;
+      }
+      await tester.tap(find.byKey(const ValueKey('tool-arrow')));
+      await tester.pump();
+      await _line(tester, [const Offset(330, 560), const Offset(560, 520)]);
+      await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All shapes'));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/board-shapes.png'),
       );
     }),
     skip: !_enabled,

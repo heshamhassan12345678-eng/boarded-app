@@ -8,6 +8,7 @@ import '../storage/board_store.dart';
 import '../theme.dart';
 import '../tools/eraser_panel.dart';
 import '../tools/panels/ink_panel.dart';
+import '../tools/panels/shape_panels.dart';
 import '../tools/tool.dart';
 import '../tools/toolbar.dart';
 import '../widgets/controls.dart';
@@ -112,7 +113,13 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   /// Tools whose settings open when the chosen tool is tapped again.
-  static const _panelTools = {Tool.pen, Tool.marker, Tool.eraser};
+  static const _panelTools = {
+    Tool.pen,
+    Tool.marker,
+    Tool.eraser,
+    Tool.arrow,
+    Tool.shapes,
+  };
 
   void _toolTapped(Tool tool) {
     if (_tools.tool == tool && _panelTools.contains(tool)) {
@@ -120,7 +127,8 @@ class _BoardScreenState extends State<BoardScreen> {
       return;
     }
     _tools.choose(tool);
-    setState(() => _panel = null);
+    // The shapes tool needs a shape: its grid opens straight away.
+    setState(() => _panel = tool == Tool.shapes ? Tool.shapes : null);
     if (!tool.ready) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -150,6 +158,8 @@ class _BoardScreenState extends State<BoardScreen> {
       onEyedropper: _startEyedropper,
     ),
     Tool.eraser => EraserPanel(tools: _tools, onChosen: _closePanels),
+    Tool.shapes => ShapePanel(tools: _tools, onChosen: _closePanels),
+    Tool.arrow => ArrowPanel(tools: _tools),
     _ => null,
   };
 

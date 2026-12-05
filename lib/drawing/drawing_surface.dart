@@ -162,6 +162,18 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
         this,
         eraser ? EraserMode.part : tools.eraserMode,
       ),
+      Tool.shapes => _ShapeAction(this, _shapeMaker(tools), tapSize: 120),
+      Tool.arrow => _ShapeAction(
+        this,
+        (a, b) => LineItem(
+          a: a,
+          b: b,
+          color: tools.arrowColor,
+          width: tools.arrowWidth,
+          endTip: true,
+          startTip: tools.arrowBothEnds,
+        ),
+      ),
       _ => _PanAction(
         this,
         e.localPosition,
@@ -169,6 +181,33 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     };
     _begin(e.pointer, action);
     action.start(e.localPosition, _pressure(e));
+  }
+
+  /// Makes the chosen shape (or line, or arrow) from corner [a] to corner [b].
+  static BoardItem Function(Offset a, Offset b) _shapeMaker(
+    ToolController tools,
+  ) {
+    final shape = tools.shape, colour = tools.penColor;
+    final width = tools.penWidth < 2 ? 2.0 : tools.penWidth;
+    final kind = shape.kind;
+    if (kind == null) {
+      return (a, b) => LineItem(
+        a: a,
+        b: b,
+        color: colour,
+        width: width,
+        endTip: shape.endTip,
+        curve: shape.curve,
+      );
+    }
+    return (a, b) => ShapeItem(
+      kind: kind,
+      a: a,
+      b: b,
+      color: colour,
+      width: width,
+      filled: tools.shapeFilled,
+    );
   }
 
   void _begin(int pointer, _Action action) {
@@ -371,6 +410,43 @@ class _EraseAction extends _Action {
     s.widget.content.preview(before);
     s._live.clear();
   }
+}
+
+/// Shapes and arrows: drag from one corner to the other. A tap places a shape of
+/// [tapSize] screen pixels (when given); arrows need a drag.
+class _ShapeAction extends _Action {
+  _ShapeAction(this.s, this.make, {this.tapSize});
+
+  final _DrawingSurfaceState s;
+  final BoardItem Function(Offset a, Offset b) make;
+  final double? tapSize;
+  Offset? _a, _b;
+
+  @override
+  void start(Offset screen, double pressure) =>
+      _a = _b = s._view.toPage(screen);
+
+  @override
+  void move(Offset screen, double pressure) {
+    _b = s._view.toPage(screen);
+    s._live.show(item: make(_a!, _b!));
+  }
+
+  @override
+  void end() {
+    final a = _a!, b = _b!;
+    final dragged = (b - a).distance * s._view.scale >= 6;
+    if (dragged) {
+      s.widget.content.add(make(a, b));
+    } else if (tapSize != null) {
+      final half = Offset(tapSize!, tapSize!) / (2 * s._view.scale);
+      s.widget.content.add(make(a - half, a + half));
+    }
+    s._live.clear();
+  }
+
+  @override
+  void cancel() => s._live.clear();
 }
 
 class _PanAction extends _Action {

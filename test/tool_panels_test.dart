@@ -45,6 +45,8 @@ Future<void> openPanel(WidgetTester tester, String tool) async {
 }
 
 void main() {
+  group('shapes and arrows', shapesAndArrows);
+
   testWidgets(
     'pen panel: the 24 standard colours; choosing one colours the ink',
     (tester) async {
@@ -144,5 +146,116 @@ void main() {
       await sampleColour(items, const Offset(50, 90)),
       const Color(0xFFFFFFFF),
     );
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Shapes and arrows
+
+Future<void> dragOnBoard(WidgetTester tester, Offset from, Offset to) async {
+  final g = await tester.startGesture(from);
+  await g.moveTo(Offset.lerp(from, to, 0.5)!);
+  await g.moveTo(to);
+  await g.up();
+  await tester.pump();
+}
+
+void shapesAndArrows() {
+  testWidgets('the shapes tool opens its grid of 12; All shapes shows 8 more', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('panel-shapes')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shape-blockArrow')), findsOneWidget);
+    expect(find.byKey(const ValueKey('shape-hexagon')), findsNothing);
+    await tester.tap(find.text('All shapes'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('shape-hexagon')), findsOneWidget);
+  });
+
+  testWidgets('choose a star, fill it, drag: a filled star in the pen colour', (
+    tester,
+  ) async {
+    final store = await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shape-fill')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('shape-star')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('panel-shapes')),
+      findsNothing,
+      reason: 'choosing closes the panel',
+    );
+    await dragOnBoard(tester, const Offset(500, 200), const Offset(650, 340));
+    final item = await lastSaved(tester, store);
+    expect(
+      (item['type'], item['shape'], item['filled']),
+      ('shape', 'star', true),
+    );
+    expect(item['a'], [500, 200]);
+    expect(item['b'], [650, 340]);
+  });
+
+  testWidgets('a tap with the shapes tool places a shape of standard size', (
+    tester,
+  ) async {
+    final store = await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shape-ellipse')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(600, 400));
+    await tester.pump();
+    final item = await lastSaved(tester, store);
+    expect(item['a'], [540, 340]);
+    expect(item['b'], [660, 460]);
+  });
+
+  testWidgets('the arrow in the shape grid draws an arrow line', (
+    tester,
+  ) async {
+    final store = await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-shapes')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shape-arrow')));
+    await tester.pumpAndSettle();
+    await dragOnBoard(tester, const Offset(500, 300), const Offset(700, 300));
+    final item = await lastSaved(tester, store);
+    expect((item['type'], item['endTip']), ('line', true));
+  });
+
+  testWidgets('arrow tool: settings for both ends, colour and thickness', (
+    tester,
+  ) async {
+    final store = await pumpApp(tester);
+    await openPanel(tester, 'arrow');
+    await tester.tap(find.byKey(const ValueKey('arrow-both')));
+    await tester.tap(find.byKey(const ValueKey('arrow-colour-1'))); // blue
+    await tester.drag(
+      find.byKey(const ValueKey('arrow-weight')),
+      const Offset(80, 0),
+    );
+    await tester.pump();
+    await dragOnBoard(tester, const Offset(500, 300), const Offset(700, 360));
+    final item = await lastSaved(tester, store);
+    expect(
+      (item['type'], item['startTip'], item['endTip']),
+      ('line', true, true),
+    );
+    expect(item['color'], '#FF1E88E5');
+    expect(item['width'] as num, greaterThan(4));
+  });
+
+  testWidgets('a tap with the arrow tool draws nothing', (tester) async {
+    final store = await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-arrow')));
+    await tester.pump();
+    await tester.tapAt(const Offset(600, 400));
+    await tester.pump(const Duration(milliseconds: 1200));
+    expect(store.saves, 0);
   });
 }
