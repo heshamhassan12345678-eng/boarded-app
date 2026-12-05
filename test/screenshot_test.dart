@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:boarded/app.dart';
 import 'package:boarded/storage/board_store.dart';
+import 'package:boarded/storage/settings_store.dart';
 import 'package:boarded/tools/tool.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -30,14 +31,41 @@ Future<void> _loadRoboto() async {
     );
   }
   await loader.load();
+  // The app's own text fonts (bundled in assets/fonts).
+  for (final (family, files) in const [
+    ('Inter', ['Inter-Regular.ttf', 'Inter-Bold.ttf']),
+    (
+      'Noto Sans Arabic',
+      ['NotoSansArabic-Regular.ttf', 'NotoSansArabic-Bold.ttf'],
+    ),
+  ]) {
+    final bundled = FontLoader(family);
+    for (final file in files) {
+      bundled.addFont(
+        File('assets/fonts/$file')
+            .readAsBytes()
+            .then((b) => ByteData.view(b.buffer)),
+      );
+    }
+    await bundled.load();
+  }
 }
 
-Future<void> _show(WidgetTester tester, Size size) async {
+Future<void> _show(
+  WidgetTester tester,
+  Size size, {
+  SettingsStore? settings,
+}) async {
   tester.view.physicalSize = size * 2;
   tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.reset);
   await tester.runAsync(_loadRoboto);
-  await tester.pumpWidget(BoardedApp(store: MemoryBoardStore()));
+  await tester.pumpWidget(
+    BoardedApp(
+      store: MemoryBoardStore(),
+      settings: settings ?? MemorySettingsStore(),
+    ),
+  );
   // Let flutter_svg finish loading the pictures (real async work).
   for (var i = 0; i < 5; i++) {
     await tester.runAsync(
@@ -257,6 +285,78 @@ void main() {
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/board-shapes.png'),
       );
+    }),
+    skip: !_enabled,
+  );
+
+  testWidgets(
+    'classroom tools: calculator, timer, dice, name picker, sticky note',
+    (tester) => _withShadows(() async {
+      await _show(
+        tester,
+        const Size(1280, 800),
+        settings: MemorySettingsStore({
+          'classList': ['Amira', 'Ben', 'Chloe', 'Dev', 'Elif'],
+        }),
+      );
+      Future<void> open(String name) async {
+        await tester.tap(find.byKey(const ValueKey('tool-more')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey('more-$name')));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> moveWindow(String name, Offset by) async {
+        await tester.drag(find.byKey(ValueKey('window-drag-$name')), by);
+        await tester.pumpAndSettle();
+      }
+
+      // A sticky note, moved to the right.
+      await open('note');
+      await tester.enterText(
+        find.byKey(const ValueKey('text-editor')),
+        'Homework:\npage 12, 1-6',
+      );
+      await tester.tapAt(const Offset(1200, 60));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('tool-select')));
+      await tester.pump();
+      await tester.tapAt(const Offset(640, 400));
+      await tester.pump();
+      await _line(tester, [
+        const Offset(640, 400),
+        const Offset(800, 450),
+        const Offset(960, 500),
+      ]);
+      await tester.tapAt(const Offset(1200, 60));
+      await tester.pump();
+
+      await open('calculator');
+      for (final k in ['sin', '3', '0', ')', '×', '2', '=']) {
+        await tester.tap(find.byKey(ValueKey('calc-$k')));
+        await tester.pump();
+      }
+      await open('timer');
+      await moveWindow('timer', const Offset(310, -28));
+      await tester.tap(find.byKey(const ValueKey('timer-preset-3')));
+      await tester.tap(find.byKey(const ValueKey('timer-start')));
+      await tester.pump(const Duration(seconds: 42));
+      await open('dice');
+      await moveWindow('dice', const Offset(282, 220));
+      await tester.tap(find.byKey(const ValueKey('dice-count-2')));
+      await tester.tap(find.byKey(const ValueKey('dice-roll')));
+      await tester.pump(const Duration(seconds: 1));
+      await open('picker');
+      await moveWindow('picker', const Offset(560, -84));
+      await tester.tap(find.byKey(const ValueKey('picker-pick')));
+      await tester.pump(const Duration(seconds: 1));
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/board-tools.png'),
+      );
+      // Stop the timer so no timer is left running.
+      await tester.tap(find.byKey(const ValueKey('window-close-timer')));
+      await tester.pump();
     }),
     skip: !_enabled,
   );

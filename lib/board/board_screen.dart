@@ -1,9 +1,22 @@
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show AppExitResponse, AppExitType;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../drawing/drawing_surface.dart';
+import '../drawing/edit_requests.dart';
+import '../drawing/image_library.dart';
+import '../drawing/items.dart';
+import '../more/calculator_window.dart';
+import '../more/dice_window.dart';
+import '../more/floating_window.dart';
+import '../more/insert_image.dart';
+import '../more/name_picker_window.dart';
+import '../more/timer_window.dart';
+import '../storage/settings_store.dart';
 import '../drawing/selection.dart';
 import '../storage/board_store.dart';
 import '../theme.dart';
@@ -23,13 +36,29 @@ import 'page_switcher.dart';
 
 /// The main board (concept: "First: Main Board").
 class BoardScreen extends StatefulWidget {
-  const BoardScreen({super.key, required this.store, this.exitApp});
+  const BoardScreen({
+    super.key,
+    required this.store,
+    this.exitApp,
+    this.settings,
+    this.images,
+    this.pickImage,
+  });
 
   /// Where the board is loaded from and autosaved to.
   final BoardStore store;
 
   /// Closes the app on computers; by default asks the system to quit.
   final Future<void> Function()? exitApp;
+
+  /// Settings kept between sessions (the class list); settings.json by default.
+  final SettingsStore? settings;
+
+  /// Pictures on the board; the app's data folder by default.
+  final ImageLibrary? images;
+
+  /// Asks the user for a picture; the gallery or a file dialog by default.
+  final Future<PickedImage?> Function()? pickImage;
 
   @override
   State<BoardScreen> createState() => _BoardScreenState();
@@ -47,6 +76,19 @@ class _BoardScreenState extends State<BoardScreen> {
 
   /// The tool whose panel is open beside the toolbar, if any.
   Tool? _panel;
+
+  late final SettingsStore _settings = widget.settings ?? FileSettingsStore();
+  late final ImageLibrary _images =
+      widget.images ?? ImageLibrary(_imagesFolder);
+  final _edits = EditRequests();
+
+  /// Open floating windows (calculator, timer...) and where they are; the last is on top.
+  final Map<MoreTool, Offset> _windows = {};
+  Size _boardSize = Size.zero;
+
+  static Future<Directory> _imagesFolder() async => Directory(
+    '${(await getApplicationSupportDirectory()).path}/boards/images',
+  );
 
   @override
   void initState() {
@@ -119,6 +161,8 @@ class _BoardScreenState extends State<BoardScreen> {
     _document.dispose();
     _tools.dispose();
     _selection.dispose();
+    _edits.dispose();
+    if (widget.images == null) _images.dispose();
     super.dispose();
   }
 
@@ -146,9 +190,103 @@ class _BoardScreenState extends State<BoardScreen> {
 
   void _openMoreTool(MoreTool tool) {
     _closePanels();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('${tool.label} is on its way.')));
+    switch (tool) {
+      case MoreTool.note:
+        _addNote();
+      case MoreTool.image:
+        _insertImage();
+      default:
+        // Opening an open window brings it to the front.
+        setState(() => _windows[tool] = _windows.remove(tool) ?? _windowSpot());
+    }
+  }
+
+  /// Where a new window goes: beside the toolbar, each one a little lower.
+  Offset _windowSpot() {
+    final n = _windows.length.toDouble();
+    return Offset(96 + 28 * n, 24 + 28 * n);
+  }
+
+  void _moveWindow(MoreTool tool, Offset delta) {
+    final at = _windows[tool];
+    if (at == null) return;
+    setState(
+      () => _windows[tool] = Offset(
+        (at.dx + delta.dx).clamp(-200, math.max(0, _boardSize.width - 100)),
+        (at.dy + delta.dy).clamp(0, math.max(0, _boardSize.height - 56)),
+      ),
+    );
+  }
+
+  void _raiseWindow(MoreTool tool) {
+    if (_windows.keys.last == tool) return;
+    setState(() => _windows[tool] = _windows.remove(tool)!);
+  }
+
+  Widget _windowBody(MoreTool tool) => switch (tool) {
+    MoreTool.calculator => const CalculatorWindow(),
+    MoreTool.timer => const TimerWindow(),
+    MoreTool.stopwatch => const StopwatchWindow(),
+    MoreTool.picker => NamePickerWindow(settings: _settings),
+    MoreTool.dice => const DiceWindow(),
+    MoreTool.note || MoreTool.image => const SizedBox.shrink(),
+  };
+
+  /// A sticky note in the middle of what is on screen, ready to type in.
+  void _addNote() {
+    final page = _document.currentPage;
+    final side = 220 / page.viewport.scale;
+    final note = NoteItem(
+      rect: Rect.fromCenter(
+        center: page.viewport.toPage(_boardSize.center(Offset.zero)),
+        width: side,
+        height: side,
+      ),
+      text: '',
+      color: NoteItem.colours.first,
+    );
+    page.content.add(note);
+    _edits.edit(note);
+  }
+
+  /// A picture from the gallery or a file, in the middle of the screen and
+  /// selected, so it can be moved and resized straight away.
+  Future<void> _insertImage() async {
+    final page = _document.currentPage;
+    try {
+      final picked = await (widget.pickImage ?? pickImageFromDevice)();
+      if (picked == null || !mounted) return;
+      final image = await boardImageFrom(picked);
+      final size = await ImageLibrary.sizeOf(image.bytes);
+      final id = await _images.add(image.bytes, image.type);
+      if (!mounted || size.isEmpty) return;
+      final view = page.viewport;
+      final longest = math.max(size.width, size.height);
+      final fit = math.min(_boardSize.width, _boardSize.height) * 0.6;
+      // Big pictures fit 60% of the screen; small ones show at least 160 px.
+      final shown =
+          (longest > fit ? fit : math.max(longest, 160.0)) / view.scale;
+      final k = shown / longest;
+      final item = ImageItem(
+        rect: Rect.fromCenter(
+          center: view.toPage(_boardSize.center(Offset.zero)),
+          width: size.width * k,
+          height: size.height * k,
+        ),
+        imageId: id,
+      );
+      page.content.add(item);
+      _tools.choose(Tool.select);
+      _selection.set([item]);
+    } catch (e) {
+      debugPrint('Boarded: could not insert the picture ($e).');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('That picture could not be opened.')),
+        );
+    }
   }
 
   void _toolTapped(Tool tool) {
@@ -281,6 +419,7 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   Widget _board(Size size) {
+    _boardSize = size;
     final page = _document.currentPage;
     return Stack(
       children: [
@@ -294,6 +433,8 @@ class _BoardScreenState extends State<BoardScreen> {
               tools: _tools,
               onTouched: _closePanels,
               selection: _selection,
+              images: _images,
+              edits: _edits,
             ),
           ),
         ),
@@ -305,21 +446,6 @@ class _BoardScreenState extends State<BoardScreen> {
             child: Toolbar(tools: _tools, onTap: _toolTapped, links: _links),
           ),
         ),
-        if (_panel case final tool? when _panelFor(tool) != null)
-          Positioned(
-            left: 0,
-            top: 0,
-            child: CompositedTransformFollower(
-              link: _links[tool]!,
-              targetAnchor: Alignment.centerRight,
-              followerAnchor: Alignment.centerLeft,
-              offset: const Offset(14, 0),
-              child: KeyedSubtree(
-                key: ValueKey('panel-${tool.name}'),
-                child: _panelFor(tool)!,
-              ),
-            ),
-          ),
         Positioned(
           left: 12,
           bottom: 12,
@@ -359,6 +485,48 @@ class _BoardScreenState extends State<BoardScreen> {
             ),
           ),
         ),
+        for (final MapEntry(key: tool, value: at) in _windows.entries)
+          Positioned(
+            key: ValueKey('window-${tool.name}'),
+            left: at.dx,
+            top: at.dy,
+            child: Listener(
+              onPointerDown: (_) => _raiseWindow(tool),
+              child: ConstrainedBox(
+                // Small screens: the window shrinks to fit rather than being cut off.
+                constraints: BoxConstraints(
+                  maxWidth: math.max(200, size.width - 16),
+                  maxHeight: math.max(200, size.height - 16),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.topLeft,
+                  child: FloatingWindow(
+                    tool: tool,
+                    onDrag: (delta) => _moveWindow(tool, delta),
+                    onClose: () => setState(() => _windows.remove(tool)),
+                    child: _windowBody(tool),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        // Tool panels and the 3-dot menu open above any floating window.
+        if (_panel case final tool? when _panelFor(tool) != null)
+          Positioned(
+            left: 0,
+            top: 0,
+            child: CompositedTransformFollower(
+              link: _links[tool]!,
+              targetAnchor: Alignment.centerRight,
+              followerAnchor: Alignment.centerLeft,
+              offset: const Offset(14, 0),
+              child: KeyedSubtree(
+                key: ValueKey('panel-${tool.name}'),
+                child: _panelFor(tool)!,
+              ),
+            ),
+          ),
       ],
     );
   }

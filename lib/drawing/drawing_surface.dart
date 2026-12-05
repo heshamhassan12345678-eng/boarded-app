@@ -14,6 +14,7 @@ import 'geometry.dart';
 import 'page_content.dart';
 import 'selection.dart';
 import 'items.dart';
+import 'edit_requests.dart';
 import 'image_library.dart';
 import 'item_painter.dart';
 import 'zoom_pan.dart';
@@ -39,6 +40,7 @@ class DrawingSurface extends StatefulWidget {
     this.images,
     this.onTouched,
     this.selection,
+    this.edits,
   });
 
   final PageContent content;
@@ -53,6 +55,9 @@ class DrawingSurface extends StatefulWidget {
 
   /// What the select tool has chosen; the surface makes its own when not given.
   final Selection? selection;
+
+  /// Requests to start typing in an item on this page (a new sticky note).
+  final EditRequests? edits;
 
   /// Eraser sizes on screen, whatever the zoom.
   static const double partEraserRadius = 10;
@@ -88,6 +93,14 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     super.initState();
     widget.content.addListener(_contentChanged);
     widget.tools.addListener(_toolsChanged);
+    widget.edits?.addListener(_editRequested);
+  }
+
+  void _editRequested() {
+    final item = widget.edits?.take();
+    if (item != null && widget.content.items.any((i) => identical(i, item))) {
+      _startEditing(item: item);
+    }
   }
 
   @override
@@ -105,12 +118,17 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       old.tools.removeListener(_toolsChanged);
       widget.tools.addListener(_toolsChanged);
     }
+    if (old.edits != widget.edits) {
+      old.edits?.removeListener(_editRequested);
+      widget.edits?.addListener(_editRequested);
+    }
   }
 
   @override
   void dispose() {
     widget.content.removeListener(_contentChanged);
     widget.tools.removeListener(_toolsChanged);
+    widget.edits?.removeListener(_editRequested);
     _live.dispose();
     _ink.dispose();
     _ownSelection?.dispose();
