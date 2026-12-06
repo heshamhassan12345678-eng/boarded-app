@@ -687,6 +687,7 @@ class _BoardScreenState extends State<BoardScreen> {
       images: _images,
       onTouched: () => _touched(pdf: true),
       besidePills: _pdfRect.left < 1 && _pdfRect.width < 560,
+      besideHandle: _pdfRect.right >= _screenSize.width - 1,
     );
   }
 

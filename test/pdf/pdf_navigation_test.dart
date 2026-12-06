@@ -158,4 +158,102 @@ void main() {
     final pills = tester.getRect(find.byKey(const ValueKey('redo')));
     expect(page.overlaps(pills), isFalse);
   });
+
+  group('scroll bar', () {
+    testWidgets('dragging the thumb to the bottom shows the last page', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openPdf(tester);
+      await tester.drag(
+        find.byKey(const ValueKey('pdf-scroll-thumb')),
+        const Offset(0, 900),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Page 12 / 12'), findsOneWidget);
+    });
+
+    testWidgets('tapping the track jumps there', (tester) async {
+      await pumpApp(tester);
+      await openPdf(tester);
+      final track = tester.getRect(
+        find.byKey(const ValueKey('pdf-scroll-track')),
+      );
+      await tester.tapAt(
+        Offset(track.center.dx, track.top + track.height * 0.5),
+      );
+      await tester.pumpAndSettle();
+      expect(pane(tester).currentPage, inInclusiveRange(4, 7));
+    });
+
+    testWidgets('the bubble names the page while dragging', (tester) async {
+      await pumpApp(tester);
+      await openPdf(tester);
+      final thumb = tester.getCenter(
+        find.byKey(const ValueKey('pdf-scroll-thumb')),
+      );
+      final g = await tester.startGesture(thumb);
+      await g.moveBy(const Offset(0, 40));
+      await g.moveBy(const Offset(0, 200));
+      await tester.pump();
+      final page = pane(tester).currentPage + 1;
+      expect(page, greaterThan(1));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('pdf-scroll-bubble')),
+          matching: find.text('Page $page'),
+        ),
+        findsOneWidget,
+      );
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('pdf-scroll-bubble')), findsNothing);
+    });
+
+    testWidgets('the bar stays clear of the 3-dot handle and the page button', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openPdf(tester);
+      Rect rect(String key) => tester.getRect(find.byKey(ValueKey(key)));
+      expect(
+        rect('pdf-scroll-track').overlaps(rect('actions-handle')),
+        isFalse,
+      );
+      expect(rect('pdf-scroll-track').overlaps(rect('pdf-page-next')), isFalse);
+      // The PDF on the right of the board, against the handle too.
+      await action(tester, 'action-split-left');
+      await tester.pumpAndSettle();
+      expect(
+        rect('pdf-scroll-track').overlaps(rect('actions-handle')),
+        isFalse,
+      );
+      expect(
+        rect('pdf-scroll-track').right,
+        greaterThan(rect('pdf-pane').right - 80),
+      );
+    });
+
+    testWidgets('writing near the right edge still works outside the strip', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openPdf(tester);
+      final track = tester.getRect(
+        find.byKey(const ValueKey('pdf-scroll-track')),
+      );
+      final thumb = tester.getRect(
+        find.byKey(const ValueKey('pdf-scroll-thumb')),
+      );
+      final notes = pane(tester).widget.session.content;
+      // Just left of the track, below the thumb: a line, not a scroll.
+      final x = track.left - 14, y = thumb.bottom + 120;
+      final g = await tester.startGesture(Offset(x, y));
+      await g.moveTo(Offset(x - 40, y + 30));
+      await g.moveTo(Offset(x - 80, y + 40));
+      await g.up();
+      await tester.pump();
+      expect(notes.items, hasLength(1));
+    });
+  });
 }

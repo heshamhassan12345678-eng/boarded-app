@@ -7,6 +7,7 @@ import '../drawing/selection.dart';
 import '../tools/tool.dart';
 import 'page_button.dart';
 import 'pdf_background.dart';
+import 'pdf_scroll_bar.dart';
 import 'pdf_session.dart';
 
 /// A PDF with notes on it: the same drawing surface and tools as the board, with
@@ -21,6 +22,7 @@ class PdfPane extends StatefulWidget {
     this.images,
     this.onTouched,
     this.besidePills = false,
+    this.besideHandle = false,
   });
 
   final PdfSession session;
@@ -33,6 +35,10 @@ class PdfPane extends StatefulWidget {
   /// The pane starts at the screen's left edge and is narrow: the page button
   /// goes above the zoom and undo buttons.
   final bool besidePills;
+
+  /// The pane reaches the screen's right edge, where the 3-dot menu's handle
+  /// is: the scroll bar stays left of it.
+  final bool besideHandle;
 
   /// The space left above a page shown at the top (as when the PDF opens).
   static double marginFor(double width) => width < 600 ? 12.0 : 32.0;
@@ -133,6 +139,19 @@ class PdfPaneState extends State<PdfPane> with SingleTickerProviderStateMixin {
                 edits: widget.edits,
                 background: _background,
               ),
+            ),
+          ),
+          Positioned(
+            top: 8,
+            // Above the page button.
+            bottom: (widget.besidePills ? 76 : 12) + 56,
+            right: widget.besideHandle ? 30 : 0,
+            width: PdfScrollBar.width,
+            child: PdfScrollBar(
+              session: session,
+              paneHeight: _size.height,
+              margin: PdfPane.marginFor(_size.width),
+              onTouched: widget.onTouched,
             ),
           ),
           Positioned(
