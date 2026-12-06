@@ -108,11 +108,19 @@ class PdfSession {
     _timer = Timer(const Duration(seconds: 1), flush);
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() =>
+      _json([for (final i in content.items) i.toJson()]);
+
+  /// The notes as text, exactly `jsonEncode(toJson())`, made from each item's
+  /// saved text (see [encodeWithItems]).
+  String encode() =>
+      encodeWithItems((lists) => _json(lists.single), [content.items]);
+
+  Map<String, dynamic> _json(Object items) => {
     'format': format,
     'version': BoardDocument.version,
     'name': name,
-    'items': [for (final i in content.items) i.toJson()],
+    'items': items,
     'view': {
       'scale': viewport.scale,
       'x': viewport.offset.dx,
@@ -127,7 +135,7 @@ class PdfSession {
     if (!_dirty && !_hadNotes) return;
     _dirty = false;
     _hadNotes = true;
-    await _notes.save(id, toJson());
+    await _notes.saveText(id, encode());
   }
 
   /// Saves (with the view, so it reopens where it was left) and lets go.

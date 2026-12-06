@@ -153,30 +153,12 @@ class BoardDocument extends ChangeNotifier {
 
   /// The board as text, exactly `jsonEncode(toJson())`, but made from each
   /// item's saved text: saving a big board again only encodes what is new.
-  String encode() {
-    String mark(int page) => '\u0000items$page\u0000';
-    final head = jsonEncode(
-      _json([for (var i = 0; i < _pages.length; i++) _pages[i]._json(mark(i))]),
-    );
-    final out = StringBuffer();
-    var from = 0;
-    for (var i = 0; i < _pages.length; i++) {
-      final at = head.indexOf(jsonEncode(mark(i)), from);
-      out
-        ..write(head.substring(from, at))
-        ..write('[');
-      var first = true;
-      for (final item in _pages[i].content.items) {
-        if (!first) out.write(',');
-        out.write(encodeItem(item));
-        first = false;
-      }
-      out.write(']');
-      from = at + jsonEncode(mark(i)).length;
-    }
-    out.write(head.substring(from));
-    return out.toString();
-  }
+  String encode() => encodeWithItems(
+    (lists) => _json([
+      for (var i = 0; i < _pages.length; i++) _pages[i]._json(lists[i]),
+    ]),
+    [for (final p in _pages) p.content.items],
+  );
 
   factory BoardDocument.fromJson(Map<String, dynamic> json) {
     final pages = json['pages'], index = json['pageIndex'];
@@ -209,4 +191,34 @@ class BoardDocument extends ChangeNotifier {
     _edits.dispose();
     super.dispose();
   }
+}
+
+/// `jsonEncode` of what [build] makes, where [build] puts the stand-in it is
+/// given for each of [lists] where those items go. Each item's text is made
+/// once and reused ([BoardDocument.encodeItem]), so saving again is quick.
+String encodeWithItems(
+  Object Function(List<String> lists) build,
+  List<List<BoardItem>> lists,
+) {
+  final marks = [for (var i = 0; i < lists.length; i++) '\u0000items$i\u0000'];
+  final head = jsonEncode(build(marks));
+  final out = StringBuffer();
+  var from = 0;
+  for (var i = 0; i < lists.length; i++) {
+    final mark = jsonEncode(marks[i]);
+    final at = head.indexOf(mark, from);
+    out
+      ..write(head.substring(from, at))
+      ..write('[');
+    var first = true;
+    for (final item in lists[i]) {
+      if (!first) out.write(',');
+      out.write(BoardDocument.encodeItem(item));
+      first = false;
+    }
+    out.write(']');
+    from = at + mark.length;
+  }
+  out.write(head.substring(from));
+  return out.toString();
 }

@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:boarded/app.dart';
+import 'package:boarded/board/board_document.dart';
 import 'package:boarded/drawing/items.dart';
 import 'package:boarded/pdf/pdf_layout.dart';
 import 'package:boarded/pdf/pdf_library.dart';
@@ -146,6 +148,25 @@ void main() {
       expect(again.content.items.single, isA<Stroke>());
       expect(again.restoredView, isTrue);
       await again.close();
+    });
+
+    test('notes are saved as before, encoding only what is new', () async {
+      final notes = MemoryPdfNotesStore();
+      final s = await PdfSession.open(
+        lesson,
+        opener: (_) async => FakePdf(),
+        notes: notes,
+      );
+      for (var i = 0; i < 50; i++) {
+        s.content.add(line(100.0 + i));
+      }
+      expect(s.encode(), jsonEncode(s.toJson()));
+      final before = BoardDocument.debugItemsEncoded;
+      s.content.add(line(500));
+      await s.flush();
+      expect(BoardDocument.debugItemsEncoded, before + 1);
+      expect(notes.saved.values.single, jsonDecode(jsonEncode(s.toJson())));
+      await s.close();
     });
 
     test('a PDF never written on gets no notes file', () async {

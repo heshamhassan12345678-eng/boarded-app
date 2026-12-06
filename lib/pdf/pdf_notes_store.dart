@@ -7,6 +7,9 @@ import 'package:path_provider/path_provider.dart';
 abstract class PdfNotesStore {
   Future<Map<String, dynamic>?> load(String id);
   Future<void> save(String id, Map<String, dynamic> json);
+
+  /// Saves notes already turned into JSON text.
+  Future<void> saveText(String id, String text);
 }
 
 class FilePdfNotesStore implements PdfNotesStore {
@@ -35,11 +38,15 @@ class FilePdfNotesStore implements PdfNotesStore {
   }
 
   @override
-  Future<void> save(String id, Map<String, dynamic> json) async {
+  Future<void> save(String id, Map<String, dynamic> json) =>
+      saveText(id, jsonEncode(json));
+
+  @override
+  Future<void> saveText(String id, String text) async {
     final file = await _file(id);
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(json), flush: true);
+    await tmp.writeAsString(text, flush: true);
     await tmp.rename(file.path);
   }
 }
@@ -55,6 +62,10 @@ class MemoryPdfNotesStore implements PdfNotesStore {
   @override
   Future<void> save(String id, Map<String, dynamic> json) async =>
       saved[id] = jsonDecode(jsonEncode(json)) as Map<String, dynamic>;
+
+  @override
+  Future<void> saveText(String id, String text) async =>
+      saved[id] = jsonDecode(text) as Map<String, dynamic>;
 }
 
 /// A short id for a PDF from its contents (size and the first 256 KB), so its
