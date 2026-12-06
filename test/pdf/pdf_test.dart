@@ -106,29 +106,22 @@ void main() {
       expect(layout.pageAt(1500), 1);
     });
 
-    test(
-      'a page is drawn as sharp as needed, once, and few are kept',
-      () async {
-        final pdf = FakePdf(pages: 4);
-        final pages = PdfPageImages(pdf, keep: 2);
-        expect(pages.imageFor(0, 500), isNull);
+    test('a page is drawn as sharp as needed, once', () async {
+      final pdf = FakePdf(pages: 4);
+      final pages = PdfPageImages(pdf);
+      expect(pages.imageFor(0, 500), isNull);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(pdf.renders, [(0, 960)]);
+      expect(pages.imageFor(0, 300)!.width, 960, reason: 'sharp enough');
+      expect(pdf.renders, hasLength(1));
+      pages.imageFor(0, 2000);
+      for (var i = 0; i < 20; i++) {
         await Future<void>.delayed(Duration.zero);
-        await Future<void>.delayed(Duration.zero);
-        expect(pdf.renders, [(0, 960)]);
-        expect(pages.imageFor(0, 300)!.width, 960, reason: 'sharp enough');
-        expect(pdf.renders, hasLength(1));
-        pages.imageFor(0, 2000);
-        for (var i = 1; i < 4; i++) {
-          pages.imageFor(i, 400);
-        }
-        for (var i = 0; i < 20; i++) {
-          await Future<void>.delayed(Duration.zero);
-        }
-        expect(pdf.renders, containsAll([(0, 2400), (3, 480)]));
-        expect(pages.keptCount, 2, reason: 'only 2 pictures are kept');
-        pages.dispose();
-      },
-    );
+      }
+      expect(pdf.renders, [(0, 960), (0, 2400)]);
+      pages.dispose();
+    });
   });
 
   group('notes on a PDF', () {

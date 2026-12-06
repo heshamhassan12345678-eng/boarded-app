@@ -5,6 +5,7 @@ import '../board/board_document.dart';
 import '../drawing/items.dart';
 import '../drawing/page_content.dart';
 import '../drawing/zoom_pan.dart';
+import 'device_memory.dart';
 import 'pdf_layout.dart';
 import 'pdf_notes_store.dart';
 import 'pdf_pages.dart';
@@ -22,8 +23,13 @@ class PdfSession {
     required this.restoredView,
     required this._notes,
     required this._hadNotes,
+    required PdfBudget budget,
   }) : layout = PdfLayout(source.pageSizes),
-       pages = PdfPageImages(source) {
+       pages = PdfPageImages(
+         source,
+         budgetBytes: budget.bytes,
+         maxFullWidth: budget.maxFullWidth,
+       ) {
     content.addListener(_changed);
   }
 
@@ -31,6 +37,7 @@ class PdfSession {
     String path, {
     required PdfOpener opener,
     required PdfNotesStore notes,
+    PdfBudget budget = PdfBudget.unknown,
   }) async {
     final id = await pdfFingerprint(path);
     final source = await opener(path);
@@ -68,6 +75,7 @@ class PdfSession {
       restoredView: view != null,
       notes: notes,
       hadNotes: saved != null,
+      budget: budget,
     );
   }
 

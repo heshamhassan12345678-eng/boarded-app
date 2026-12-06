@@ -8,8 +8,9 @@ abstract class PdfSource {
   /// Each page's size in points (1/72 inch), in order.
   List<ui.Size> get pageSizes;
 
-  /// Page [index] drawn [pixelWidth] pixels wide, on white.
-  Future<ui.Image> renderPage(int index, int pixelWidth);
+  /// Page [index] drawn [pixelWidth] pixels wide, on white; with [part] (in
+  /// fractions of the page, 0..1), only that part of the page drawn that big.
+  Future<ui.Image> renderPage(int index, int pixelWidth, {ui.Rect? part});
 
   Future<void> dispose();
 }
@@ -42,11 +43,19 @@ class _PdfrxSource implements PdfSource {
   final List<ui.Size> pageSizes;
 
   @override
-  Future<ui.Image> renderPage(int index, int pixelWidth) async {
+  Future<ui.Image> renderPage(
+    int index,
+    int pixelWidth, {
+    ui.Rect? part,
+  }) async {
     final page = _doc.pages[index];
     final width = pixelWidth.toDouble();
     final height = (width * page.height / page.width).roundToDouble();
     final rendered = await page.render(
+      x: part == null ? 0 : (part.left * width).round(),
+      y: part == null ? 0 : (part.top * height).round(),
+      width: part == null ? null : (part.width * width).round(),
+      height: part == null ? null : (part.height * height).round(),
       fullWidth: width,
       fullHeight: height,
       backgroundColor: 0xFFFFFFFF,

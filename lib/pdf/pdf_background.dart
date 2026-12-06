@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../drawing/drawing_surface.dart';
@@ -19,22 +21,59 @@ class PdfBackground extends ChangeNotifier implements SurfaceBackground {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1 / pixelsPerUnit.clamp(0.1, 100);
     final white = Paint()..color = const Color(0xFFFFFFFF);
-    final layout = session.layout;
+    final smooth = Paint()..filterQuality = FilterQuality.medium;
+    final layout = session.layout, pages = session.pages;
+    pages.beginFrame();
+    int? first, last;
     for (final i in layout.visible(visible.inflate(layout.gap))) {
+      first ??= i;
+      last = i;
       final rect = layout.pages[i];
       canvas.drawRect(rect, white);
-      final image = session.pages.imageFor(i, rect.width * pixelsPerUnit);
+      final pixels = rect.width * pixelsPerUnit;
+      final image = pages.imageFor(i, pixels);
       if (image != null) {
-        canvas.drawImageRect(
-          image,
-          Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-          rect,
-          Paint()..filterQuality = FilterQuality.medium,
+        canvas.drawImageRect(image, _all(image), rect, smooth);
+      }
+      if (pixels > pages.maxFullWidth && rect.overlaps(visible)) {
+        // Zoomed in past a whole page's sharpness: the part on screen, sharp.
+        final seen = rect.intersect(visible);
+        final detail = pages.detailFor(
+          i,
+          pixels,
+          Rect.fromLTRB(
+            (seen.left - rect.left) / rect.width,
+            (seen.top - rect.top) / rect.height,
+            (seen.right - rect.left) / rect.width,
+            (seen.bottom - rect.top) / rect.height,
+          ),
         );
+        if (detail != null) {
+          final (picture, part) = detail;
+          canvas.drawImageRect(
+            picture,
+            _all(picture),
+            Rect.fromLTRB(
+              rect.left + part.left * rect.width,
+              rect.top + part.top * rect.height,
+              rect.left + part.right * rect.width,
+              rect.top + part.bottom * rect.height,
+            ),
+            smooth,
+          );
+        }
       }
       canvas.drawRect(rect, edge);
     }
+    if (first != null) {
+      pages
+        ..prefetch(first - 1)
+        ..prefetch(last! + 1);
+    }
   }
+
+  static Rect _all(ui.Image image) =>
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
 
   @override
   void dispose() {

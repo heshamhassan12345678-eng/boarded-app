@@ -19,6 +19,7 @@ import 'package:boarded/drawing/zoom_pan.dart';
 import 'package:boarded/drawing/items.dart';
 import 'package:boarded/drawing/live_stroke.dart';
 import 'package:boarded/drawing/page_content.dart';
+import 'package:boarded/pdf/device_memory.dart';
 import 'package:boarded/pdf/pdf_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -358,27 +359,38 @@ void main() {
   });
 
   group('PDF', () {
-    test('v0.4.0 page pictures in memory while scrolling 60 pages', () async {
-      final pdf = FakePdf(pages: 60);
-      final pages = PdfPageImages(pdf);
-      const shown = 1856.0; // a page fitted on a 1920 px wide pane
-      final w = PdfPageImages.widthFor(shown);
-      final bytesEach = w * (w * 800 / 600).round() * 4;
-      var peak = 0;
-      for (var i = 0; i < 60; i++) {
-        pages.imageFor(i, shown);
-        if (i + 1 < 60) pages.imageFor(i + 1, shown);
-        for (var k = 0; k < 6; k++) {
-          await Future<void>.delayed(Duration.zero);
+    for (final (label, budget) in [
+      ('3 GB device', PdfBudget.forMemory(3 << 30)),
+      ('4-6 GB device', PdfBudget.forMemory(4 << 30)),
+    ]) {
+      test('v0.4.1 page pictures in memory while scrolling, $label', () async {
+        final pdf = FakePdf(pages: 60);
+        final pages = PdfPageImages(
+          pdf,
+          budgetBytes: budget.bytes,
+          maxFullWidth: budget.maxFullWidth,
+        );
+        const shown = 1856.0; // a page fitted on a 1920 px pane
+        var peak = 0;
+        for (var i = 0; i < 60; i++) {
+          pages.beginFrame();
+          pages.imageFor(i, shown);
+          if (i + 1 < 60) pages.imageFor(i + 1, shown);
+          pages
+            ..prefetch(i - 1)
+            ..prefetch(i + 2);
+          for (var k = 0; k < 8; k++) {
+            await Future<void>.delayed(Duration.zero);
+          }
+          peak = math.max(peak, pages.keptBytes);
         }
-        peak = math.max(peak, pages.keptCount);
-      }
-      report(
-        'v0.4.0 PDF page pictures, peak memory',
-        peak * bytesEach / (1 << 20),
-        'MB',
-      );
-      pages.dispose();
-    });
+        report(
+          'v0.4.1 PDF page pictures, peak memory ($label)',
+          peak / (1 << 20),
+          'MB',
+        );
+        pages.dispose();
+      });
+    }
   });
 }

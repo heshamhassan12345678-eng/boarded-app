@@ -19,6 +19,7 @@ import '../more/timer_window.dart';
 import '../drawing/page_content.dart';
 import '../drawing/zoom_pan.dart';
 import '../pdf/pdf_library.dart';
+import '../pdf/device_memory.dart';
 import '../pdf/pdf_notes_store.dart';
 import '../pdf/pdf_pane.dart';
 import '../pdf/pdf_picker.dart';
@@ -143,12 +144,16 @@ class _BoardScreenState extends State<BoardScreen> {
     if (_pdfActive != pdf) setState(() => _pdfActive = pdf);
   }
 
+  /// How much memory PDF pages may use on this device (read when the board opens).
+  PdfBudget _pdfBudget = PdfBudget.unknown;
+
   Future<void> _openPdf(String path) async {
     try {
       final session = await PdfSession.open(
         path,
         opener: _pdfOpener,
         notes: _pdfNotes,
+        budget: _pdfBudget,
       );
       await _pdfLibrary.remember(path);
       if (!mounted) {
@@ -271,6 +276,7 @@ class _BoardScreenState extends State<BoardScreen> {
     );
     _tools.addListener(_toolsChanged);
     _load();
+    totalMemoryBytes().then((total) => _pdfBudget = PdfBudget.forMemory(total));
   }
 
   bool _eyedropperHint = false;
