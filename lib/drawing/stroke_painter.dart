@@ -18,9 +18,10 @@ void paintStroke(Canvas canvas, Stroke s) {
     canvas.drawCircle(s.points.first, w / 2, paint);
     return;
   }
+  final n = s.points.length;
   final path = _paths[s] ??= _hasPressure(s)
-      ? _outline(s)
-      : _centreLine(s.points);
+      ? pressureOutlinePieces(s.points, s.pressures!, s.width, 1, n)
+      : centreLinePieces(s.points, 1, n);
   if (_hasPressure(s)) {
     canvas.drawPath(path, paint..style = PaintingStyle.fill);
   } else {
@@ -40,23 +41,45 @@ bool _hasPressure(Stroke s) => s.pressures != null && s.kind == StrokeKind.pen;
 /// Pen width at point [i]: from 35% (feather touch) to 125% (pressing hard) of the
 /// chosen width; 80% at the usual middle pressure.
 double _widthAt(Stroke s, int i) =>
-    _hasPressure(s) ? s.width * (0.35 + 0.9 * s.pressures![i]) : s.width;
+    _hasPressure(s) ? pressureWidth(s.width, s.pressures![i]) : s.width;
 
-/// A smooth line through the points: quadratic curves through the mid-points.
-Path _centreLine(List<Offset> p) {
-  final path = Path()..moveTo(p.first.dx, p.first.dy);
-  if (p.length == 2) return path..lineTo(p.last.dx, p.last.dy);
-  for (var i = 1; i < p.length - 1; i++) {
-    final mid = Offset.lerp(p[i], p[i + 1], 0.5)!;
-    path.quadraticBezierTo(p[i].dx, p[i].dy, mid.dx, mid.dy);
+/// The width of a pen line pressed with [pressure] (0..1).
+double pressureWidth(double width, double pressure) =>
+    width * (0.35 + 0.9 * pressure);
+
+// A line through points p[0..n-1] is made of pieces 1..n-1: piece i runs from
+// M(i-1) to M(i), curving towards p[i], where M(0) = p[0], M(n-1) = p[n-1] and
+// otherwise M(i) is the middle of p[i] and p[i+1]; the last piece is straight.
+// Building a range of pieces lets a line being drawn add only its newest part.
+
+Offset _end(List<Offset> p, int i) =>
+    i == 0 || i == p.length - 1 ? p[i] : Offset.lerp(p[i], p[i + 1], 0.5)!;
+
+/// Pieces [from, to) of the smooth line through [p] (to stroke).
+Path centreLinePieces(List<Offset> p, int from, int to) {
+  final start = _end(p, from - 1);
+  final path = Path()..moveTo(start.dx, start.dy);
+  for (var i = from; i < to; i++) {
+    if (i == p.length - 1) {
+      path.lineTo(p[i].dx, p[i].dy);
+    } else {
+      final end = _end(p, i);
+      path.quadraticBezierTo(p[i].dx, p[i].dy, end.dx, end.dy);
+    }
   }
-  return path..lineTo(p.last.dx, p.last.dy);
+  return path;
 }
 
-/// The outline of a stylus stroke whose width follows the pressure, as one filled shape.
-Path _outline(Stroke s) {
-  // Points along the same smooth curve as _centreLine, with smoothed pressure.
-  final raw = s.points;
+/// Pieces [from, to) of a stylus line whose width follows the pressure, as one
+/// filled outline with round ends.
+Path pressureOutlinePieces(
+  List<Offset> raw,
+  List<double> pressures,
+  double width,
+  int from,
+  int to,
+) {
+  // Points along the same curve as centreLinePieces, with smoothed pressure.
   final pts = <Offset>[], ws = <double>[];
   void add(Offset p, double w) {
     if (pts.isNotEmpty && (p - pts.last).distance < 0.3) return;
@@ -64,29 +87,35 @@ Path _outline(Stroke s) {
     ws.add(w);
   }
 
+  double at(int i) => pressureWidth(width, pressures[i]);
   double smooth(int i) {
-    final a = _widthAt(s, math.max(i - 1, 0)), b = _widthAt(s, i);
-    final c = _widthAt(s, math.min(i + 1, raw.length - 1));
+    final a = at(math.max(i - 1, 0)), b = at(i);
+    final c = at(math.min(i + 1, raw.length - 1));
     return (a + 2 * b + c) / 4;
   }
 
-  add(raw.first, smooth(0));
-  var from = raw.first;
-  for (var i = 1; i < raw.length; i++) {
+  var start = _end(raw, from - 1);
+  add(start, smooth(from - 1));
+  for (var i = from; i < to; i++) {
     final isLast = i == raw.length - 1;
-    final to = isLast ? raw[i] : Offset.lerp(raw[i], raw[i + 1], 0.5)!;
-    final control = isLast ? Offset.lerp(from, to, 0.5)! : raw[i];
+    final end = _end(raw, i);
+    final control = isLast ? Offset.lerp(start, end, 0.5)! : raw[i];
     final w0 = smooth(i - 1), w1 = smooth(i);
     const steps = 6;
     for (var k = 1; k <= steps; k++) {
       final t = k / steps, u = 1 - t;
       add(
-        from * (u * u) + control * (2 * u * t) + to * (t * t),
+        start * (u * u) + control * (2 * u * t) + end * (t * t),
         w0 + (w1 - w0) * t,
       );
     }
-    from = to;
+    start = end;
   }
+  return _ribbon(pts, ws);
+}
+
+/// A filled band through [pts], [ws] wide at each, with round ends.
+Path _ribbon(List<Offset> pts, List<double> ws) {
   if (pts.length < 2) {
     return Path()
       ..addOval(Rect.fromCircle(center: pts.first, radius: ws.first / 2));

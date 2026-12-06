@@ -5,7 +5,7 @@
 //
 // Each case prints the median time in ms. "v0.4.0" cases copy how 0.4.0 did the
 // work, so the old and new ways are timed side by side on the same machine.
-// ignore_for_file: avoid_print
+// ignore_for_file: avoid_print, invalid_use_of_visible_for_testing_member
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -14,6 +14,7 @@ import 'dart:ui' as ui;
 import 'package:boarded/board/board_document.dart';
 import 'package:boarded/drawing/item_painter.dart';
 import 'package:boarded/drawing/items.dart';
+import 'package:boarded/drawing/live_stroke.dart';
 import 'package:boarded/drawing/page_content.dart';
 import 'package:boarded/pdf/pdf_pages.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,37 @@ void main() {
           });
           report(
             'v0.4.0 live update (${pressure ? 'pressure' : 'even'}, $n points)',
+            ms,
+          );
+        });
+      }
+    }
+  });
+
+  group('writing (v0.4.1)', () {
+    for (final pressure in [true, false]) {
+      for (final n in [50, 500, 2000]) {
+        test('v0.4.1 live update, ${pressure ? 'pressure' : 'even'} $n', () {
+          final points = longLine(n + 400);
+          final live = LiveStroke(
+            kind: StrokeKind.pen,
+            color: const ui.Color(0xFF000000),
+            width: 3,
+            withPressure: pressure,
+          );
+          for (var i = 0; i < n; i++) {
+            live.add(points[i], 0.5);
+          }
+          var next = n;
+          final ms = timeIt(() {
+            // One move: the line grows by a point and is drawn again.
+            live.add(points[next++], 0.5);
+            final recorder = ui.PictureRecorder();
+            live.paint(ui.Canvas(recorder));
+            recorder.endRecording().dispose();
+          }, runs: 101);
+          report(
+            'v0.4.1 live update (${pressure ? 'pressure' : 'even'}, $n points)',
             ms,
           );
         });

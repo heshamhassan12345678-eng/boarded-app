@@ -17,6 +17,7 @@ import 'page_content.dart';
 import 'selection.dart';
 import 'items.dart';
 import 'lasso_cut.dart';
+import 'live_stroke.dart';
 import 'edit_requests.dart';
 import 'image_library.dart';
 import 'item_painter.dart';
@@ -845,45 +846,55 @@ abstract class _Action {
 }
 
 class _StrokeAction extends _Action {
-  _StrokeAction(this.s, this.kind, this.color, this.width, this.withPressure);
+  _StrokeAction(
+    this.s,
+    StrokeKind kind,
+    Color color,
+    double width,
+    bool withPressure,
+  ) : live = LiveStroke(
+        kind: kind,
+        color: color,
+        width: width,
+        withPressure: withPressure,
+      );
 
   final _DrawingSurfaceState s;
-  final StrokeKind kind;
-  final Color color;
-  final double width;
-  final bool withPressure;
-  final List<Offset> points = [];
-  final List<double> pressures = [];
 
-  Stroke _stroke(List<Offset> p, List<double>? pr) =>
-      Stroke(kind: kind, color: color, width: width, points: p, pressures: pr);
+  /// The line so far; it grows in place (only its newest part is rebuilt).
+  final LiveStroke live;
 
   @override
   void start(Offset screen, double pressure) {
-    points.add(s._view.toPage(screen));
-    pressures.add(pressure);
-    s._live.show(item: _stroke(points, withPressure ? pressures : null));
+    live.add(s._view.toPage(screen), pressure);
+    s._live.show(stroke: live);
   }
 
   @override
   void move(Offset screen, double pressure) {
     final p = s._view.toPage(screen);
-    if ((p - points.last).distance * s._view.scale < 0.75) {
+    if ((p - live.points.last).distance * s._view.scale < 0.75) {
       return; // under a pixel
     }
-    points.add(p);
-    pressures.add(pressure);
-    s._live.show(item: _stroke(points, withPressure ? pressures : null));
+    live.add(p, pressure);
+    s._live.changed();
   }
 
   @override
   void end() {
     // Drop points that do not change the line by a third of a screen pixel.
+    final points = live.points, pressures = live.pressures;
     final keep = simplifyIndices(points, 0.3 / s._view.scale);
     s.widget.content.add(
-      _stroke([
-        for (final i in keep) points[i],
-      ], withPressure ? [for (final i in keep) pressures[i]] : null),
+      Stroke(
+        kind: live.kind,
+        color: live.color,
+        width: live.width,
+        points: [for (final i in keep) points[i]],
+        pressures: live.withPressure
+            ? [for (final i in keep) pressures[i]]
+            : null,
+      ),
     );
     s._live.clear();
   }
@@ -1202,6 +1213,9 @@ class _Pinch {
 /// What is being drawn right now (not yet on the page).
 class _Live extends ChangeNotifier {
   BoardItem? item;
+
+  /// A line being drawn (it changes in place: see [changed]).
+  LiveStroke? stroke;
   Offset? eraserAt;
   double eraserRadius = 0;
   List<Offset> lasso = const [];
@@ -1209,12 +1223,14 @@ class _Live extends ChangeNotifier {
 
   void show({
     BoardItem? item,
+    LiveStroke? stroke,
     Offset? eraserAt,
     double eraserRadius = 0,
     List<Offset> lasso = const [],
     Rect? box,
   }) {
     this.item = item;
+    this.stroke = stroke;
     this.eraserAt = eraserAt;
     this.eraserRadius = eraserRadius;
     this.lasso = lasso;
@@ -1223,6 +1239,9 @@ class _Live extends ChangeNotifier {
   }
 
   void clear() => show();
+
+  /// [stroke] grew.
+  void changed() => notifyListeners();
 }
 
 /// The page's strokes recorded once into a Picture and replayed until they change.
@@ -1330,6 +1349,15 @@ class _LivePainter extends CustomPainter {
         ..translate(view.offset.dx, view.offset.dy)
         ..scale(view.scale);
       paintItem(canvas, item);
+      canvas.restore();
+    }
+    final stroke = live.stroke;
+    if (stroke != null) {
+      canvas
+        ..save()
+        ..translate(view.offset.dx, view.offset.dy)
+        ..scale(view.scale);
+      stroke.paint(canvas);
       canvas.restore();
     }
     final at = live.eraserAt;
