@@ -136,8 +136,10 @@ void main() {
     expect(high - low, lessThanOrEqualTo(3), reason: 'alpha $low..$high');
   });
 
-  test('each move costs the same however long the line is', () {
-    double perMove(int at) {
+  test('each move rebuilds only the newest pieces, however long the line is', () {
+    // Counted, not timed: the time per move is measured in tool/perf (a shared
+    // CI machine is too noisy for a time limit).
+    int mostPerMove(int at) {
       final (points, pressures) = wobblyLine(7);
       final live = LiveStroke(
         kind: StrokeKind.pen,
@@ -148,25 +150,22 @@ void main() {
       for (var i = 0; i < at; i++) {
         live.add(points[i % 400] + Offset(0, i / 400), pressures[i % 400]);
       }
-      final times = <int>[];
-      final watch = Stopwatch();
+      var most = 0;
       for (var i = 0; i < 60; i++) {
-        watch
-          ..reset()
-          ..start();
+        final before = LiveStroke.debugPiecesBuilt;
         live.add(points[i % 400] + const Offset(0, 9), 0.5);
         final recorder = ui.PictureRecorder();
         live.paint(ui.Canvas(recorder));
         recorder.endRecording().dispose();
-        watch.stop();
-        times.add(watch.elapsedMicroseconds);
+        most = math.max(most, LiveStroke.debugPiecesBuilt - before);
       }
-      times.sort();
-      return times[times.length ~/ 2].toDouble();
+      return most;
     }
 
-    perMove(100); // warm up
-    final short = perMove(100), long = perMove(2000);
-    expect(long / short, lessThanOrEqualTo(3), reason: '$short µs vs $long µs');
+    final short = mostPerMove(100), long = mostPerMove(2000);
+    // At most a chunk being finished plus the unfinished end.
+    const bound = 2 * LiveStroke.chunk + 2;
+    expect(short, lessThanOrEqualTo(bound));
+    expect(long, lessThanOrEqualTo(bound), reason: '$short vs $long pieces');
   });
 }

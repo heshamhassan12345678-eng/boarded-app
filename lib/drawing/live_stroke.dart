@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'items.dart';
 import 'stroke_painter.dart';
 
@@ -36,6 +38,11 @@ class LiveStroke {
 
   static const int chunk = 32;
 
+  /// How many pieces have been built, all lines together (tests: a move
+  /// builds only the newest pieces, never the whole line again).
+  @visibleForTesting
+  static int debugPiecesBuilt = 0;
+
   bool get _pressure => withPressure && kind == StrokeKind.pen;
 
   void add(Offset p, double pressure) {
@@ -50,9 +57,12 @@ class LiveStroke {
     }
   }
 
-  Path _build(int from, int to) => _pressure
-      ? pressureOutlinePieces(points, pressures, width, from, to)
-      : centreLinePieces(points, from, to);
+  Path _build(int from, int to) {
+    debugPiecesBuilt += to - from;
+    return _pressure
+        ? pressureOutlinePieces(points, pressures, width, from, to)
+        : centreLinePieces(points, from, to);
+  }
 
   void paint(Canvas canvas) {
     if (points.isEmpty) return;
