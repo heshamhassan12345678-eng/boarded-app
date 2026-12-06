@@ -144,17 +144,25 @@ class PageBackgroundNotifier extends ValueNotifier<PageBackground>
   bool get pictureWhileMoving =>
       value.style == PaperStyle.dots || value.style == PaperStyle.isometric;
 
+  /// A plain white page (most pages) draws nothing: the app behind the board
+  /// is the same white, so moving the page costs no more than before 0.4.2.
   @override
   void paint(
     Canvas canvas,
     Rect visible,
     double pixelsPerUnit,
     double devicePixelRatio,
-  ) => paintPaper(
-    canvas,
-    visible,
-    pixelsPerUnit / devicePixelRatio,
-    value,
-    dpr: devicePixelRatio,
-  );
+  ) {
+    final bg = value;
+    if (bg.style == PaperStyle.plain && bg.colour == PageBackground.white) {
+      return;
+    }
+    paintPaper(
+      canvas,
+      visible,
+      pixelsPerUnit / devicePixelRatio,
+      bg,
+      dpr: devicePixelRatio,
+    );
+  }
 }

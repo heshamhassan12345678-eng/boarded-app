@@ -65,6 +65,40 @@ PageBackground blackLines(PaperStyle style) =>
     PageBackground(style: style, lineColour: black);
 
 void main() {
+  test(
+    'a default page draws nothing: the app\'s own white shows through',
+    () async {
+      Future<int> alphaAt(PageBackground bg) async {
+        final page = PageBackgroundNotifier(bg);
+        final recorder = ui.PictureRecorder();
+        page.paint(
+          ui.Canvas(recorder),
+          const ui.Rect.fromLTWH(0, 0, 8, 8),
+          1,
+          1,
+        );
+        page.dispose();
+        final image = recorder.endRecording().toImageSync(8, 8);
+        final data = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        image.dispose();
+        return data.getUint8(4 * 9 + 3);
+      }
+
+      expect(await alphaAt(const PageBackground()), 0, reason: 'nothing drawn');
+      expect(
+        await alphaAt(const PageBackground(colour: ui.Color(0xFFFAF3E0))),
+        255,
+      );
+      expect(
+        await alphaAt(const PageBackground(style: PaperStyle.plain, size: 80)),
+        0,
+        reason: 'a size alone changes nothing on a plain page',
+      );
+    },
+  );
+
   test('plain: the page colour everywhere', () async {
     final s = await shot(const PageBackground(colour: navy));
     for (var y = 0; y < side; y += 7) {

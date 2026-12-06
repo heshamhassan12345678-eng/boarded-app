@@ -4,6 +4,7 @@ import 'dart:ui' show Color, Offset;
 import 'package:boarded/board/board_document.dart';
 import 'package:boarded/board/page_background.dart';
 import 'package:boarded/drawing/items.dart';
+import 'package:boarded/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const navy = Color(0xFF1B2B48);
@@ -38,6 +39,10 @@ void main() {
         expect(b.lineColour, isNull);
       },
     );
+
+    test('white pages are the app\'s own white (they are not drawn)', () {
+      expect(PageBackground.white, BoardedColors.board);
+    });
 
     test('the page colours, in the order the panel shows them', () {
       expect(PageBackground.colours.map((c) => c.$2).toList(), const [
