@@ -212,6 +212,23 @@ A size slider sets the spacing (default 40 page units).
 
 **Undo:** background changes are not undo steps (they work like zoom; *builder's call*, easy to change).
 
+### Part 3b: Eraser size (owner's addition for v0.4.2)
+
+Asked for on 2026-12-06 together with the go-ahead for v0.4.2: "being able to change the eraser size".
+
+- The eraser panel gets a **Size** slider under the three eraser types. It shows the size in screen pixels
+  (the eraser's diameter), from 8 to 160 px.
+- The part eraser and the pixel eraser each keep their own size: making the pixel eraser big to wipe an area
+  must not make the part eraser start removing whole strokes over that area. The slider changes the chosen
+  eraser's size; the lasso eraser has no size, so the slider is hidden for it.
+- The defaults are today's sizes (part 20 px, pixel 28 px), so nothing changes until a teacher moves the slider.
+- Sizes stay on screen whatever the zoom, as now. The ring shown while erasing follows the size. The back of a
+  stylus (the part eraser) uses the part eraser's size.
+- Like the pen's weight, the size is kept while the app is open, not between sessions.
+
+*Builder's calls:* separate sizes per eraser, the range, keeping the panel's "choose and close" behaviour (the
+slider works on the eraser already chosen, and the panel stays open while it moves).
+
 ### Part 4: PowerPoint inside Boarded (release v0.5.0)
 
 **Files**
@@ -291,7 +308,7 @@ A size slider sets the spacing (default 40 page units).
 ## Order and releases
 
 - v0.4.1 = Parts 1 + 2.
-- v0.4.2 = Part 3.
+- v0.4.2 = Parts 3 and 3b.
 - v0.5.0 = Part 4.
 
 Each release gets:
