@@ -21,6 +21,7 @@ import '../drawing/zoom_pan.dart';
 import '../pdf/pdf_library.dart';
 import '../pdf/device_memory.dart';
 import '../pdf/pdf_notes_store.dart';
+import '../pdf/thumbnails.dart';
 import '../pdf/pdf_pane.dart';
 import '../pdf/pdf_picker.dart';
 import '../pdf/pdf_session.dart';
@@ -127,6 +128,14 @@ class _BoardScreenState extends State<BoardScreen> {
       widget.pdfLibrary ?? DevicePdfLibrary(_settings);
   late final PdfNotesStore _pdfNotes = widget.pdfNotes ?? FilePdfNotesStore();
   PdfOpener get _pdfOpener => widget.pdfOpener ?? openPdfFile;
+
+  /// The PDF picker's first-page pictures, one PDF at a time, kept on disk.
+  late final ThumbnailQueue _thumbnails = ThumbnailQueue(
+    opener: _pdfOpener,
+    folder: () async => Directory(
+      '${(await getApplicationSupportDirectory()).path}/pdf-thumbnails',
+    ),
+  );
 
   bool get _onPdf => _pdfActive && _pdf != null && _mode != _Mode.board;
   PageContent get _content =>
@@ -357,6 +366,7 @@ class _BoardScreenState extends State<BoardScreen> {
     _pdf?.close();
     _pdfSelection.dispose();
     _pdfEdits.dispose();
+    _thumbnails.dispose();
     if (widget.images == null) _images.dispose();
     super.dispose();
   }
@@ -615,7 +625,7 @@ class _BoardScreenState extends State<BoardScreen> {
     if (session == null) {
       return PdfPicker(
         library: _pdfLibrary,
-        opener: _pdfOpener,
+        thumbnails: _thumbnails,
         onOpen: _openPdf,
         onClose: _mode == _Mode.pdf ? () => _setMode(_Mode.board) : null,
       );

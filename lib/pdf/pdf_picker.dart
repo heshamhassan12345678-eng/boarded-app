@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
 import 'pdf_library.dart';
-import 'pdf_source.dart';
+import 'thumbnails.dart';
 
 /// The PDF picker (concept: "shows all PDFs on the device; tile = thumbnail + name"):
 /// recent PDFs first, then the ones found on the device, and "Open a PDF..." for
@@ -15,13 +14,13 @@ class PdfPicker extends StatefulWidget {
   const PdfPicker({
     super.key,
     required this.library,
-    required this.opener,
+    required this.thumbnails,
     required this.onOpen,
     this.onClose,
   });
 
   final PdfLibrary library;
-  final PdfOpener opener;
+  final ThumbnailQueue thumbnails;
   final ValueChanged<String> onOpen;
 
   /// Back to the board (null in split screen, where the board is beside it).
@@ -163,7 +162,7 @@ class _PdfPickerState extends State<PdfPicker> {
                         itemBuilder: (context, i) => _Tile(
                           key: ValueKey('pdf-tile-$i'),
                           entry: entries[i],
-                          opener: widget.opener,
+                          thumbnails: widget.thumbnails,
                           onTap: () => widget.onOpen(entries[i].path),
                         ),
                       ),
@@ -180,12 +179,12 @@ class _Tile extends StatelessWidget {
   const _Tile({
     super.key,
     required this.entry,
-    required this.opener,
+    required this.thumbnails,
     required this.onTap,
   });
 
   final PdfEntry entry;
-  final PdfOpener opener;
+  final ThumbnailQueue thumbnails;
   final VoidCallback onTap;
 
   @override
@@ -209,7 +208,7 @@ class _Tile extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: _Thumbnail(path: entry.path, opener: opener),
+                child: _Thumbnail(path: entry.path, queue: thumbnails),
               ),
             ),
           ),
@@ -226,14 +225,12 @@ class _Tile extends StatelessWidget {
   );
 }
 
-/// The first page, drawn small once and kept for a while (a few dozen at most).
+/// The first page, drawn small (see [ThumbnailQueue]).
 class _Thumbnail extends StatefulWidget {
-  const _Thumbnail({required this.path, required this.opener});
+  const _Thumbnail({required this.path, required this.queue});
 
   final String path;
-  final PdfOpener opener;
-
-  static final LinkedHashMap<String, ui.Image> _cache = LinkedHashMap();
+  final ThumbnailQueue queue;
 
   @override
   State<_Thumbnail> createState() => _ThumbnailState();
@@ -246,25 +243,27 @@ class _ThumbnailState extends State<_Thumbnail> {
   @override
   void initState() {
     super.initState();
-    _image = _Thumbnail._cache[widget.path];
-    if (_image == null) _draw();
+    _load();
   }
 
-  Future<void> _draw() async {
-    try {
-      final source = await widget.opener(widget.path);
-      try {
-        final image = await source.renderPage(0, 240);
-        final cache = _Thumbnail._cache;
-        cache[widget.path] = image;
-        if (cache.length > 48) cache.remove(cache.keys.first)?.dispose();
-        if (mounted) setState(() => _image = image);
-      } finally {
-        await source.dispose();
-      }
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+  Future<void> _load() async {
+    final image = await widget.queue.request(widget.path);
+    if (!mounted) {
+      image?.dispose();
+      return;
     }
+    setState(() {
+      _image = image;
+      _failed = image == null;
+    });
+  }
+
+  @override
+  void dispose() {
+    // Scrolled away before its turn: no need to open that PDF.
+    if (_image == null) widget.queue.cancel(widget.path);
+    _image?.dispose();
+    super.dispose();
   }
 
   @override
