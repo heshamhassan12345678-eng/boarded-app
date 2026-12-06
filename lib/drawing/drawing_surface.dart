@@ -20,6 +20,7 @@ import 'live_stroke.dart';
 import 'edit_requests.dart';
 import 'image_library.dart';
 import 'ink_chunks.dart';
+import 'ink_snapshot.dart';
 import 'item_painter.dart';
 import 'zoom_pan.dart';
 
@@ -86,6 +87,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   double _panZoomScale = 1;
   final _Live _live = _Live();
   final InkChunks _ink = InkChunks();
+  final InkSnapshot _snapshot = InkSnapshot();
   Selection? _ownSelection;
 
   ZoomPan get _view => widget.viewport;
@@ -100,6 +102,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   void initState() {
     super.initState();
     widget.content.addListener(_contentChanged);
+    widget.viewport.addListener(_snapshot.viewChanged);
     widget.tools.addListener(_toolsChanged);
     widget.edits?.addListener(_editRequested);
   }
@@ -121,6 +124,12 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     if (old.content != widget.content) {
       old.content.removeListener(_contentChanged);
       widget.content.addListener(_contentChanged);
+      _snapshot.contentChanged(widget.content.items);
+    }
+    if (old.viewport != widget.viewport) {
+      old.viewport.removeListener(_snapshot.viewChanged);
+      widget.viewport.addListener(_snapshot.viewChanged);
+      _snapshot.viewChanged();
     }
     if (old.tools != widget.tools) {
       old.tools.removeListener(_toolsChanged);
@@ -135,10 +144,12 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   @override
   void dispose() {
     widget.content.removeListener(_contentChanged);
+    widget.viewport.removeListener(_snapshot.viewChanged);
     widget.tools.removeListener(_toolsChanged);
     widget.edits?.removeListener(_editRequested);
     _live.dispose();
     _ink.dispose();
+    _snapshot.dispose();
     _ownSelection?.dispose();
     _text.dispose();
     _textFocus.dispose();
@@ -147,6 +158,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
   /// Undo, erasing and the like can take selected items away.
   void _contentChanged() {
+    _snapshot.contentChanged(widget.content.items);
     if (_action is! _TransformAction) _selection.keepOnly(widget.content.items);
   }
 
@@ -823,7 +835,14 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
             ),
           RepaintBoundary(
             child: CustomPaint(
-              painter: _InkPainter(widget.content, _view, _ink, widget.images),
+              painter: _InkPainter(
+                widget.content,
+                _view,
+                _ink,
+                _snapshot,
+                widget.images,
+                MediaQuery.devicePixelRatioOf(context),
+              ),
             ),
           ),
           RepaintBoundary(
@@ -1279,32 +1298,42 @@ class _BackgroundPainter extends CustomPainter {
 }
 
 class _InkPainter extends CustomPainter {
-  _InkPainter(this.content, this.view, this.cache, this.images)
-    : super(repaint: Listenable.merge([content, view, ?images]));
+  _InkPainter(
+    this.content,
+    this.view,
+    this.cache,
+    this.snapshot,
+    this.images,
+    this.dpr,
+  ) : super(repaint: Listenable.merge([content, view, snapshot, ?images]));
 
   final PageContent content;
   final ZoomPan view;
   final InkChunks cache;
+  final InkSnapshot snapshot;
   final ImageLibrary? images;
+  final double dpr;
 
   @override
   void paint(Canvas canvas, Size size) {
     cache.update(content.items, images: images);
-    final visible = Rect.fromPoints(
-      view.toPage(Offset.zero),
-      view.toPage(Offset(size.width, size.height)),
+    snapshot.paint(
+      canvas,
+      size,
+      view: view,
+      dpr: dpr,
+      items: content.items,
+      imagesVersion: images?.version ?? 0,
+      drawInk: cache.paint,
+      drawItem: (canvas, item) => paintItem(canvas, item, images: images),
     );
-    canvas
-      ..save()
-      ..translate(view.offset.dx, view.offset.dy)
-      ..scale(view.scale);
-    cache.paint(canvas, visible);
-    canvas.restore();
   }
 
   @override
   bool shouldRepaint(_InkPainter old) =>
-      !identical(old.content, content) || !identical(old.view, view);
+      !identical(old.content, content) ||
+      !identical(old.view, view) ||
+      old.dpr != dpr;
 }
 
 class _LivePainter extends CustomPainter {

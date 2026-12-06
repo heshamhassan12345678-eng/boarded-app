@@ -14,6 +14,8 @@ import 'dart:ui' as ui;
 import 'package:boarded/board/board_document.dart';
 import 'package:boarded/drawing/item_painter.dart';
 import 'package:boarded/drawing/ink_chunks.dart';
+import 'package:boarded/drawing/ink_snapshot.dart';
+import 'package:boarded/drawing/zoom_pan.dart';
 import 'package:boarded/drawing/items.dart';
 import 'package:boarded/drawing/live_stroke.dart';
 import 'package:boarded/drawing/page_content.dart';
@@ -199,6 +201,78 @@ void main() {
       report('v0.4.1 chunks: frame, zoomed in (300%)', zoomed - empty);
       ink.dispose();
     });
+
+    test(
+      'v0.4.1 snapshot: frames while moving, and after a new line',
+      () async {
+        final ink = InkChunks()..update(board);
+        final snapshot = InkSnapshot();
+        final view = ZoomPan(scale: 0.25, offset: -bounds.topLeft * 0.25);
+        var items = board;
+        Future<void> frame() {
+          final recorder = ui.PictureRecorder();
+          snapshot.paint(
+            ui.Canvas(recorder),
+            const ui.Size(1280, 800),
+            view: view,
+            dpr: 1,
+            items: items,
+            drawInk: ink.paint,
+            drawItem: (c, item) => paintItem(c, item),
+          );
+          return raster(recorder.endRecording());
+        }
+
+        final empty = await timeItAsync(() {
+          final recorder = ui.PictureRecorder();
+          ui.Canvas(recorder);
+          return raster(recorder.endRecording());
+        });
+        final takes = <double>[];
+        for (var i = 0; i < 5; i++) {
+          snapshot.contentChanged(const []); // force a new picture
+          await Future<void>.delayed(const Duration(milliseconds: 160));
+          final watch = Stopwatch()..start();
+          await frame();
+          takes.add(watch.elapsedMicroseconds / 1000);
+        }
+        takes.sort();
+        report(
+          'v0.4.1 snapshot: taking the picture (when needed)',
+          takes[2] - empty,
+        );
+        snapshot.viewChanged();
+        await frame();
+        final moving = await timeItAsync(() {
+          view.panBy(const Offset(3, 2));
+          snapshot.viewChanged();
+          return frame();
+        }, runs: 15);
+        report(
+          'v0.4.1 snapshot: frame while moving, whole board',
+          moving - empty,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await frame(); // settled picture
+        items = [
+          ...board,
+          Stroke(
+            kind: StrokeKind.pen,
+            color: const ui.Color(0xFF000000),
+            width: 3,
+            points: longLine(80),
+          ),
+        ];
+        ink.update(items);
+        final added = await timeItAsync(frame, runs: 9);
+        report(
+          'v0.4.1 snapshot: frame after a new line, whole board',
+          added - empty,
+        );
+        snapshot.dispose();
+        ink.dispose();
+      },
+    );
 
     test('v0.4.1 chunks: one more line on a full board', () {
       final ink = InkChunks()..update(board);
