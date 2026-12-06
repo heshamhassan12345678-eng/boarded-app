@@ -24,12 +24,11 @@ enum PaperStyle {
 @immutable
 class PageBackground {
   const PageBackground({
-    Color colour = white,
+    this._colour = white,
     this.style = PaperStyle.plain,
-    double size = defaultSize,
+    this._size = defaultSize,
     this.lineColour,
-  }) : _colour = colour,
-       _size = size;
+  });
 
   final Color _colour;
   final double _size;
