@@ -1,0 +1,163 @@
+// Benchmarks for the things that lag on low-end devices. Not part of the normal
+// test run (it lives outside test/). Run:
+//
+//   flutter test tool/perf/bench_test.dart
+//
+// Each case prints the median time in ms. "v0.4.0" cases copy how 0.4.0 did the
+// work, so the old and new ways are timed side by side on the same machine.
+// ignore_for_file: avoid_print
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:boarded/board/board_document.dart';
+import 'package:boarded/drawing/item_painter.dart';
+import 'package:boarded/drawing/items.dart';
+import 'package:boarded/drawing/page_content.dart';
+import 'package:boarded/pdf/pdf_pages.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../test/pdf/fake_pdf.dart';
+import 'boards.dart';
+
+final results = <String, double>{};
+
+void report(String label, double value, [String unit = 'ms']) {
+  results[label] = value;
+  print('${label.padRight(58)} ${value.toStringAsFixed(2).padLeft(9)} $unit');
+}
+
+/// A long wavy line, like writing a sentence without lifting the pen.
+List<Offset> longLine(int n) => [
+  for (var i = 0; i < n; i++)
+    Offset(10 + i * 0.6, 200 + 60 * math.sin(i / 25) + 8 * math.sin(i / 3)),
+];
+
+ui.Picture recordAll(List<BoardItem> items) {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  for (final item in items) {
+    paintItem(canvas, item);
+  }
+  return recorder.endRecording();
+}
+
+Future<void> raster(ui.Picture scene) async {
+  final image = await scene.toImage(1280, 800);
+  await image.toByteData();
+  image.dispose();
+}
+
+void main() {
+  final board = bigBoard();
+  final bounds = boardBounds(board);
+
+  tearDownAll(() {
+    final out = File('build/perf/last.json')..createSync(recursive: true);
+    out.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(results));
+  });
+
+  group('writing', () {
+    for (final pressure in [true, false]) {
+      for (final n in [50, 500, 2000]) {
+        test('v0.4.0 live update, ${pressure ? 'pressure' : 'even'} $n', () {
+          final points = longLine(n);
+          final pressures = [for (var i = 0; i < n; i++) 0.5];
+          final ms = timeIt(() {
+            // Each move made a new Stroke (copying the points) and drew it whole.
+            final s = Stroke(
+              kind: StrokeKind.pen,
+              color: const ui.Color(0xFF000000),
+              width: 3,
+              points: points,
+              pressures: pressure ? pressures : null,
+            );
+            final recorder = ui.PictureRecorder();
+            paintItem(ui.Canvas(recorder), s);
+            recorder.endRecording().dispose();
+          });
+          report(
+            'v0.4.0 live update (${pressure ? 'pressure' : 'even'}, $n points)',
+            ms,
+          );
+        });
+      }
+    }
+  });
+
+  group('moving and zooming', () {
+    test('v0.4.0 frame (record + raster), whole board and 3x zoom', () async {
+      final all = recordAll(board);
+      Future<void> frame(double scale, Offset offset) {
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder)
+          ..save()
+          ..translate(offset.dx, offset.dy)
+          ..scale(scale)
+          ..drawPicture(all)
+          ..restore();
+        return raster(recorder.endRecording());
+      }
+
+      final empty = await timeItAsync(() {
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder);
+        return raster(recorder.endRecording());
+      });
+      report('empty frame (raster + read back, subtracted below)', empty);
+      final fit = await timeItAsync(
+        () => frame(0.25, -bounds.topLeft * 0.25),
+        runs: 7,
+      );
+      report('v0.4.0 frame, whole board (zoom 25%)', fit - empty);
+      final centre = bounds.center;
+      final zoomed = await timeItAsync(
+        () => frame(3, const Offset(640, 400) - centre * 3),
+        runs: 7,
+      );
+      report('v0.4.0 frame, zoomed in (300%)', zoomed - empty);
+    });
+
+    test('v0.4.0 one more line on a full board (re-record)', () {
+      recordAll(board).dispose(); // paths cached, as on a board in use
+      final ms = timeIt(() => recordAll(board).dispose(), runs: 9);
+      report('v0.4.0 add a line to a full board (record)', ms);
+    });
+  });
+
+  group('saving', () {
+    test('v0.4.0 autosave of a full board', () {
+      final doc = BoardDocument(
+        pages: [BoardPage(content: PageContent(board))],
+      );
+      final ms = timeIt(() => jsonEncode(doc.toJson()), runs: 7);
+      report('v0.4.0 autosave (toJson + encode)', ms);
+    });
+  });
+
+  group('PDF', () {
+    test('v0.4.0 page pictures in memory while scrolling 60 pages', () async {
+      final pdf = FakePdf(pages: 60);
+      final pages = PdfPageImages(pdf);
+      const shown = 1856.0; // a page fitted on a 1920 px wide pane
+      final w = PdfPageImages.widthFor(shown);
+      final bytesEach = w * (w * 800 / 600).round() * 4;
+      var peak = 0;
+      for (var i = 0; i < 60; i++) {
+        pages.imageFor(i, shown);
+        if (i + 1 < 60) pages.imageFor(i + 1, shown);
+        for (var k = 0; k < 6; k++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        peak = math.max(peak, pages.keptCount);
+      }
+      report(
+        'v0.4.0 PDF page pictures, peak memory',
+        peak * bytesEach / (1 << 20),
+        'MB',
+      );
+      pages.dispose();
+    });
+  });
+}
