@@ -1,7 +1,7 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.4.1).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.4.2).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -12,7 +12,10 @@ A school whiteboard that is easy to use, light on resources, and comes with a ma
 | Done | **Drawing:** pen (follows stylus pressure), highlighter, the three erasers (part, lasso, pixel), undo/redo, two-finger zoom and move, pages that keep their drawings, autosave. **Tools:** colours, custom colours and an eyedropper, weight, select (move, resize, duplicate, delete), 20 shapes, arrows, text (English, Arabic and more), and the 3-dot menu: scientific calculator, timer, stopwatch, sticky notes, pictures, random name picker, dice. **Computers:** full screen, one copy at a time, red Exit button |
 | Also done | **PDF mode and split screen:** a picker with every PDF on the device (thumbnail and name, search by name), notes on PDFs with the same tools (kept per PDF), a page button and a scroll bar, split screen with the board on either side and a draggable divider |
 | Faster (0.4.1) | Writing, moving and zooming a full board, saving, and PDFs use far less time and memory on low-end devices: see [docs/perf.md](docs/perf.md). *Show speed* in the menu shows it on your device |
-| Next | Board backgrounds (colours, lines, squares and more), then PowerPoint files inside Boarded, then geometry tools and 3D shapes |
+| New in 0.4.2 | **Page backgrounds:** each page has its own colour (white, cream, greys, black, chalkboard green, navy, or any colour) and paper (lines, squares, dots, graph paper, handwriting lines, isometric), with *Use on every page*. **Eraser size** for the part and pixel erasers. No tools over the PDF chooser until a PDF is open |
+| Next | PowerPoint files inside Boarded, then geometry tools and 3D shapes |
+
+![A chalkboard-green page with squares and white writing; the Page background panel is open](docs/screenshots/board-background.png)
 
 The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/PLAN.md).
 
@@ -22,7 +25,8 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
   Ctrl (or Cmd) + scroll to zoom, or drag with the right mouse button. Tap the **100%** pill to go back to 100%.
 - **Erasers:** tap the eraser, then tap it again to choose *Part* (whole strokes and shapes), *Lasso* (draw a loop
   around what should go) or *Pixel* (rubs out pen, highlighter, shapes and arrows where it touches; text, notes and
-  pictures stay whole). The back end of a stylus erases too.
+  pictures stay whole). *Size* in the same panel sets how big the part and pixel erasers are; each keeps its own
+  size. The back end of a stylus erases too.
 - **Palm rejection:** once you write with a stylus, fingers move the board instead of drawing, so a resting hand
   leaves no marks. (Restart the app to draw with fingers again; a setting for this comes later.)
 - **Tool settings:** tap the chosen tool again. Pen and highlighter: colours, your own colours (+, or the eyedropper
@@ -39,14 +43,18 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
   To change something already drawn, select it and tap the palette button on its bar.
 - **3-dot menu:** calculator, timer, stopwatch, sticky note, insert image, random name, dice. The tools open as small
   windows: drag them by the title bar, close them with ×.
+- **Page background** (3-dot menu): the page colour (+ or the eyedropper for any colour), the paper (plain, lines,
+  squares, dots, graph paper, handwriting lines, isometric), its size, and the line colour (*Auto* follows the page).
+  Each page keeps its own; a new page takes the one before it, and *Use on every page* gives all pages this one.
 - **PDFs:** open the actions menu (grey bar on the right) and choose *PDF mode*, or *Split screen* to keep the board
   beside the PDF (drag the bar in the middle to resize). Pick a PDF from the grid or *Open a PDF...*; write on it
   with any tool, and scroll with two fingers or the mouse wheel. Notes are kept for each PDF. On Android, *Allow*
-  lets Boarded list every PDF on the device. Type in the search box to find a PDF by name.
+  lets Boarded list every PDF on the device. Type in the search box to find a PDF by name. The tools appear once a
+  PDF is open.
 - **Moving through a PDF:** the **‹ Page 3 / 12 ›** button goes a page back or on; tap the number to type the page
   to go to. Drag the scroll bar on the right to move through the whole PDF (a bubble names the page). Page Up/Down
   and the arrow keys turn pages too, and so do slide clickers.
-- **Show speed** (3-dot menu): draws frame times at the top of the screen, to check whether the app keeps up.
+- **Show speed** (actions menu, the grey bar on the right): draws frame times at the top of the screen, to check whether the app keeps up.
 - **Computers:** Boarded fills the screen and opens only once. Close it with the red **Exit** button in the 3-dot
   menu (or at the bottom of the actions menu).
 - **Undo / redo:** the pills, or Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac).
@@ -84,7 +92,7 @@ Needs Flutter 3.50.1 (Dart 3.14).
 
 ```sh
 flutter pub get
-flutter test                      # 235 tests
+flutter test                      # 283 tests
 flutter analyze
 dart format lib test
 flutter run                       # on a connected device or this desktop
