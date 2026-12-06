@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,9 @@ import 'package:flutter/foundation.dart';
 import '../drawing/page_content.dart';
 import '../drawing/items.dart';
 import '../drawing/zoom_pan.dart';
+
+/// Each item's saved text (see [BoardDocument.encodeItem]).
+final Expando<String> _itemText = Expando('saved item');
 
 /// One page of the board: what is drawn on it and how far it is zoomed and moved.
 class BoardPage {
@@ -15,13 +19,16 @@ class BoardPage {
   final PageContent content;
   final ZoomPan viewport;
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() =>
+      _json([for (final item in content.items) item.toJson()]);
+
+  Map<String, dynamic> _json(Object items) => {
     'view': {
       'scale': viewport.scale,
       'x': viewport.offset.dx,
       'y': viewport.offset.dy,
     },
-    'items': [for (final item in content.items) item.toJson()],
+    'items': items,
   };
 
   /// [version] is the board format the page was saved in.
@@ -125,12 +132,51 @@ class BoardDocument extends ChangeNotifier {
     _edits.ping();
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson() => _json([for (final p in _pages) p.toJson()]);
+
+  Map<String, dynamic> _json(List<Object> pages) => {
     'format': format,
     'version': version,
     'pageIndex': _index,
-    'pages': [for (final p in _pages) p.toJson()],
+    'pages': pages,
   };
+
+  /// How many items have been turned into text so far (tests).
+  @visibleForTesting
+  static int debugItemsEncoded = 0;
+
+  /// [item] as saved text. Items never change, so each is encoded once.
+  static String encodeItem(BoardItem item) => _itemText[item] ??= () {
+    debugItemsEncoded++;
+    return jsonEncode(item.toJson());
+  }();
+
+  /// The board as text, exactly `jsonEncode(toJson())`, but made from each
+  /// item's saved text: saving a big board again only encodes what is new.
+  String encode() {
+    String mark(int page) => '\u0000items$page\u0000';
+    final head = jsonEncode(
+      _json([for (var i = 0; i < _pages.length; i++) _pages[i]._json(mark(i))]),
+    );
+    final out = StringBuffer();
+    var from = 0;
+    for (var i = 0; i < _pages.length; i++) {
+      final at = head.indexOf(jsonEncode(mark(i)), from);
+      out
+        ..write(head.substring(from, at))
+        ..write('[');
+      var first = true;
+      for (final item in _pages[i].content.items) {
+        if (!first) out.write(',');
+        out.write(encodeItem(item));
+        first = false;
+      }
+      out.write(']');
+      from = at + jsonEncode(mark(i)).length;
+    }
+    out.write(head.substring(from));
+    return out.toString();
+  }
 
   factory BoardDocument.fromJson(Map<String, dynamic> json) {
     final pages = json['pages'], index = json['pageIndex'];

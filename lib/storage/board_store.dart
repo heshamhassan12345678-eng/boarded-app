@@ -13,6 +13,9 @@ abstract interface class BoardStore {
   Future<Map<String, dynamic>?> load();
   Future<void> save(Map<String, dynamic> json);
 
+  /// Saves the board already turned into JSON text.
+  Future<void> saveText(String text);
+
   /// Moves the saved board out of the way without deleting it, e.g. when it was
   /// made by a newer version of the app, so the next save cannot overwrite it.
   Future<void> setAside();
@@ -62,11 +65,14 @@ class FileBoardStore implements BoardStore {
   }
 
   @override
-  Future<void> save(Map<String, dynamic> json) async {
+  Future<void> save(Map<String, dynamic> json) => saveText(jsonEncode(json));
+
+  @override
+  Future<void> saveText(String text) async {
     final file = await _file();
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsString(jsonEncode(json), flush: true);
+    await tmp.writeAsString(text, flush: true);
     await tmp.rename(file.path);
   }
 }
@@ -93,6 +99,10 @@ class MemoryBoardStore implements BoardStore {
     saved = json;
     saves++;
   }
+
+  @override
+  Future<void> saveText(String text) =>
+      save(jsonDecode(text) as Map<String, dynamic>);
 }
 
 /// Saves the board [delay] after the last edit, and on demand with [flush]
@@ -104,6 +114,7 @@ class Autosave {
     this.delay = const Duration(seconds: 1),
   }) {
     document.edits.addListener(_changed);
+    _warm = Timer(Duration.zero, _warmStep);
   }
 
   final BoardDocument document;
@@ -112,6 +123,28 @@ class Autosave {
   Timer? _timer;
   bool _dirty = false;
   Future<void> _writing = Future.value();
+
+  // Each item's saved text is made a few at a time after opening, so the first
+  // save of a big board does not freeze the app.
+  Timer? _warm;
+  int _warmPage = 0, _warmItem = 0;
+
+  void _warmStep() {
+    var done = 0;
+    while (_warmPage < document.pageCount && done < 64) {
+      final items = document.pageAt(_warmPage).content.items;
+      if (_warmItem >= items.length) {
+        _warmPage++;
+        _warmItem = 0;
+        continue;
+      }
+      BoardDocument.encodeItem(items[_warmItem++]);
+      done++;
+    }
+    _warm = _warmPage < document.pageCount
+        ? Timer(const Duration(milliseconds: 4), _warmStep)
+        : null;
+  }
 
   void _changed() {
     _dirty = true;
@@ -124,9 +157,10 @@ class Autosave {
     _timer = null;
     if (!_dirty) return _writing;
     _dirty = false;
-    final json = document.toJson();
+    // Each item's text is made once (see BoardDocument.encode).
+    final text = document.encode();
     // One write at a time, in order.
-    return _writing = _writing.then((_) => store.save(json)).catchError((
+    return _writing = _writing.then((_) => store.saveText(text)).catchError((
       Object e,
     ) {
       _dirty = true; // try again with the next edit or flush
@@ -136,6 +170,7 @@ class Autosave {
 
   void dispose() {
     _timer?.cancel();
+    _warm?.cancel();
     document.edits.removeListener(_changed);
   }
 }

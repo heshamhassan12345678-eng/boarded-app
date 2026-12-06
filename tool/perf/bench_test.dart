@@ -293,6 +293,37 @@ void main() {
     });
   });
 
+  group('cuts', () {
+    test('rubbed-out shapes: extra cost of their layers', () async {
+      final cut = board.whereType<ShapeItem>().toList();
+      final whole = [
+        for (final s in cut)
+          ShapeItem(
+            kind: s.kind,
+            a: s.a,
+            b: s.b,
+            color: s.color,
+            width: s.width,
+          ),
+      ];
+      Future<double> frameOf(List<BoardItem> items) {
+        final picture = recordAll(items);
+        return timeItAsync(() {
+          final recorder = ui.PictureRecorder();
+          ui.Canvas(recorder)
+            ..scale(0.25)
+            ..translate(-bounds.left, -bounds.top)
+            ..drawPicture(picture);
+          return raster(recorder.endRecording());
+        }, runs: 9);
+      }
+
+      final withCuts = await frameOf(cut), without = await frameOf(whole);
+      report('150 shapes with cuts (saveLayer), frame', withCuts);
+      report('the same 150 shapes without cuts, frame', without);
+    });
+  });
+
   group('saving', () {
     test('v0.4.0 autosave of a full board', () {
       final doc = BoardDocument(
@@ -300,6 +331,29 @@ void main() {
       );
       final ms = timeIt(() => jsonEncode(doc.toJson()), runs: 7);
       report('v0.4.0 autosave (toJson + encode)', ms);
+    });
+  });
+
+  group('saving (v0.4.1)', () {
+    test('v0.4.1 autosave of a full board, items already saved once', () {
+      final doc = BoardDocument(
+        pages: [BoardPage(content: PageContent(board))],
+      );
+      doc.encode(); // done bit by bit after opening (Autosave warms it up)
+      final content = doc.currentPage.content;
+      var n = 0;
+      final ms = timeIt(() {
+        content.add(
+          Stroke(
+            kind: StrokeKind.pen,
+            color: const ui.Color(0xFF000000),
+            width: 3,
+            points: longLine(60 + n++),
+          ),
+        );
+        doc.encode();
+      }, runs: 15);
+      report('v0.4.1 autosave after one more line (encode)', ms);
     });
   });
 
