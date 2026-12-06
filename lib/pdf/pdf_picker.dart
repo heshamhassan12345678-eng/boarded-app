@@ -18,6 +18,7 @@ class PdfPicker extends StatefulWidget {
     required this.thumbnails,
     required this.onOpen,
     this.onClose,
+    this.leftInset = 84,
   });
 
   final PdfLibrary library;
@@ -26,6 +27,9 @@ class PdfPicker extends StatefulWidget {
 
   /// Back to the board (null in split screen, where the board is beside it).
   final VoidCallback? onClose;
+
+  /// Room on the left: wide where the toolbar floats over the chooser.
+  final double leftInset;
 
   @override
   State<PdfPicker> createState() => _PdfPickerState();
@@ -94,7 +98,7 @@ class _PdfPickerState extends State<PdfPicker> {
       color: const Color(0xFFF1F3F4),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(84, 16, 24, 0),
+          padding: EdgeInsets.fromLTRB(widget.leftInset, 16, 24, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

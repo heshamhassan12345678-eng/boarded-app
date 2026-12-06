@@ -12,6 +12,7 @@ import 'package:boarded/pdf/pdf_pages.dart';
 import 'package:boarded/pdf/pdf_session.dart';
 import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/storage/settings_store.dart';
+import 'package:boarded/widgets/controls.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -222,6 +223,48 @@ void main() {
       expect(find.byKey(const ValueKey('pdf-pane')), findsNothing);
       // The open PDF and the picker's thumbnails are all let go.
       expect(rig.opened.every((pdf) => pdf.disposed), isTrue);
+    });
+
+    testWidgets(
+      'full PDF mode: no tools over the chooser; they come with a PDF',
+      (tester) async {
+        await pumpApp(tester);
+        await action(tester, 'action-pdf-mode');
+        await settle(tester);
+        expect(find.byKey(const ValueKey('pdf-picker')), findsOneWidget);
+        expect(find.byKey(const ValueKey('tool-pen')), findsNothing);
+        expect(find.byType(ZoomPill), findsNothing);
+        expect(find.byType(UndoRedoPill), findsNothing);
+        // The chooser takes the room the toolbar had.
+        expect(tester.getTopLeft(find.text('Choose a PDF')).dx, lessThan(40));
+
+        await tester.tap(find.byKey(const ValueKey('pdf-tile-0')));
+        await settle(tester);
+        expect(find.byKey(const ValueKey('tool-pen')), findsOneWidget);
+        expect(find.byType(ZoomPill), findsOneWidget);
+        expect(find.byType(UndoRedoPill), findsOneWidget);
+
+        await action(tester, 'action-pdf-other');
+        await settle(tester);
+        expect(find.byKey(const ValueKey('pdf-picker')), findsOneWidget);
+        expect(find.byKey(const ValueKey('tool-pen')), findsNothing);
+      },
+    );
+
+    testWidgets('split screen: the toolbar stays beside the chooser', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await action(tester, 'action-split-right'); // the chooser on the left
+      await settle(tester);
+      expect(find.byKey(const ValueKey('pdf-picker')), findsOneWidget);
+      expect(find.byKey(const ValueKey('tool-pen')), findsOneWidget);
+      expect(find.byType(ZoomPill), findsOneWidget);
+      // Under the toolbar: the chooser keeps clear of it.
+      expect(
+        tester.getTopLeft(find.text('Choose a PDF')).dx,
+        greaterThanOrEqualTo(84),
+      );
     });
 
     testWidgets('"Open a PDF..." opens a file from the system dialog', (

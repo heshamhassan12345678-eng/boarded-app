@@ -216,6 +216,8 @@ class _BoardScreenState extends State<BoardScreen> {
       _mode = mode;
       if (boardLeft != null) _boardLeft = boardLeft;
       _pdfActive = mode == _Mode.pdf;
+      _panel = null;
+      _backgroundOpen = false;
     });
   }
 
@@ -255,6 +257,7 @@ class _BoardScreenState extends State<BoardScreen> {
       subtitle: 'Back to the PDF picker',
       onTap: () {
         _scaffold.currentState?.closeEndDrawer();
+        _closePanels();
         _closePdf();
       },
     );
@@ -704,6 +707,8 @@ class _BoardScreenState extends State<BoardScreen> {
     final session = _pdf;
     if (session == null) {
       return PdfPicker(
+        // Room for the toolbar only where it floats over the chooser.
+        leftInset: _mode == _Mode.split && _pdfRect.left < 1 ? 84 : 24,
         library: _pdfLibrary,
         thumbnails: _thumbnails,
         onOpen: _openPdf,
@@ -772,42 +777,47 @@ class _BoardScreenState extends State<BoardScreen> {
     final panes = _panes(size);
     final content = _content, view = _viewport;
     final boardShown = _mode != _Mode.pdf;
+    // PDF mode before a PDF is chosen: nothing to draw on, so no tools (they
+    // come with the PDF). Split screen keeps them for the board.
+    final toolsShown = boardShown || _pdf != null;
     return Stack(
       children: [
         Positioned.fill(child: panes),
-        Positioned(
-          left: 12,
-          top: 12,
-          bottom: 76, // keep clear of the zoom and undo/redo pills
-          child: Center(
-            child: Toolbar(tools: _tools, onTap: _toolTapped, links: _links),
+        if (toolsShown)
+          Positioned(
+            left: 12,
+            top: 12,
+            bottom: 76, // keep clear of the zoom and undo/redo pills
+            child: Center(
+              child: Toolbar(tools: _tools, onTap: _toolTapped, links: _links),
+            ),
           ),
-        ),
-        Positioned(
-          left: 12,
-          bottom: 12,
-          child: Row(
-            children: [
-              ListenableBuilder(
-                listenable: view,
-                builder: (context, _) => ZoomPill(
-                  zoom: view.scale,
-                  onReset: () => _onPdf
-                      ? PdfPane.fitWidth(_pdf!, _pdfRect.width)
-                      : view.resetZoom(_boardRect.size.center(Offset.zero)),
+        if (toolsShown)
+          Positioned(
+            left: 12,
+            bottom: 12,
+            child: Row(
+              children: [
+                ListenableBuilder(
+                  listenable: view,
+                  builder: (context, _) => ZoomPill(
+                    zoom: view.scale,
+                    onReset: () => _onPdf
+                        ? PdfPane.fitWidth(_pdf!, _pdfRect.width)
+                        : view.resetZoom(_boardRect.size.center(Offset.zero)),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              ListenableBuilder(
-                listenable: content,
-                builder: (context, _) => UndoRedoPill(
-                  onUndo: content.canUndo ? content.undo : null,
-                  onRedo: content.canRedo ? content.redo : null,
+                const SizedBox(width: 10),
+                ListenableBuilder(
+                  listenable: content,
+                  builder: (context, _) => UndoRedoPill(
+                    onUndo: content.canUndo ? content.undo : null,
+                    onRedo: content.canRedo ? content.redo : null,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         if (boardShown)
           Positioned(
             right: size.width - _boardRect.right + 12,
@@ -870,7 +880,7 @@ class _BoardScreenState extends State<BoardScreen> {
             ),
           ),
         // Tool panels and the 3-dot menu open above any floating window.
-        if (_panel case final tool? when _panelFor(tool) != null)
+        if (_panel case final tool? when toolsShown && _panelFor(tool) != null)
           Positioned(
             left: 0,
             top: 0,
