@@ -6,18 +6,25 @@ import 'package:flutter/foundation.dart';
 import '../drawing/page_content.dart';
 import '../drawing/items.dart';
 import '../drawing/zoom_pan.dart';
+import 'page_background.dart';
 
 /// Each item's saved text (see [BoardDocument.encodeItem]).
 final Expando<String> _itemText = Expando('saved item');
 
-/// One page of the board: what is drawn on it and how far it is zoomed and moved.
+/// One page of the board: what is drawn on it, how far it is zoomed and moved,
+/// and the paper it is drawn on.
 class BoardPage {
-  BoardPage({PageContent? content, ZoomPan? viewport})
-    : content = content ?? PageContent(),
-      viewport = viewport ?? ZoomPan();
+  BoardPage({
+    PageContent? content,
+    ZoomPan? viewport,
+    PageBackground background = const PageBackground(),
+  }) : content = content ?? PageContent(),
+       viewport = viewport ?? ZoomPan(),
+       background = PageBackgroundNotifier(background);
 
   final PageContent content;
   final ZoomPan viewport;
+  final PageBackgroundNotifier background;
 
   Map<String, dynamic> toJson() =>
       _json([for (final item in content.items) item.toJson()]);
@@ -29,6 +36,7 @@ class BoardPage {
       'y': viewport.offset.dy,
     },
     'items': items,
+    'background': background.value.toJson(),
   };
 
   /// [version] is the board format the page was saved in.
@@ -57,6 +65,8 @@ class BoardPage {
         scale: scale.toDouble(),
         offset: Offset(x.toDouble(), y.toDouble()),
       ),
+      // Before format 4 every page was white and plain.
+      background: PageBackground.fromJson(json['background']),
     );
   }
 
@@ -70,6 +80,7 @@ class BoardPage {
   void dispose() {
     content.dispose();
     viewport.dispose();
+    background.dispose();
   }
 }
 
@@ -95,7 +106,8 @@ class BoardDocument extends ChangeNotifier {
 
   /// 2: pages hold all kinds of items ("items"); 1: only ink ("strokes").
   /// 3: colours carry their opacity (highlighter ink too); new shapes and tips.
-  static const int version = 3;
+  /// 4: each page has a background (colour and paper style).
+  static const int version = 4;
 
   final List<BoardPage> _pages;
   int _index;
@@ -112,6 +124,7 @@ class BoardDocument extends ChangeNotifier {
   void _watch(BoardPage page) {
     page.content.addListener(_edits.ping);
     page.viewport.addListener(_edits.ping);
+    page.background.addListener(_edits.ping);
   }
 
   void previousPage() {
@@ -123,13 +136,22 @@ class BoardDocument extends ChangeNotifier {
 
   void nextPage() {
     if (_index == _pages.length - 1) {
-      final page = BoardPage();
+      // A new page is on the same paper as the page before it.
+      final page = BoardPage(background: currentPage.background.value);
       _watch(page);
       _pages.add(page);
     }
     _index++;
     notifyListeners();
     _edits.ping();
+  }
+
+  /// "Use on every page": every page takes the current page's background.
+  void useBackgroundOnEveryPage() {
+    final background = currentPage.background.value;
+    for (final page in _pages) {
+      page.background.value = background;
+    }
   }
 
   Map<String, dynamic> toJson() => _json([for (final p in _pages) p.toJson()]);

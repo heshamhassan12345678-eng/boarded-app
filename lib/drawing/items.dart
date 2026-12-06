@@ -62,10 +62,12 @@ sealed class BoardItem {
 
 // --- JSON helpers -----------------------------------------------------------
 
-String _colorJson(Color c) =>
+/// A colour as saved: `#AARRGGBB`.
+String colorToJson(Color c) =>
     '#${c.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase()}';
 
-Color _colorFrom(Object? v) {
+/// A colour saved by [colorToJson]; throws a [FormatException] otherwise.
+Color colorFromJson(Object? v) {
   if (v is! String || !RegExp(r'^#[0-9A-Fa-f]{8}$').hasMatch(v)) {
     throw FormatException('bad colour: $v');
   }
@@ -704,9 +706,9 @@ final class ShapeItem extends BoardItem {
     'shape': kind.name,
     'a': _offsetJson(a),
     'b': _offsetJson(b),
-    'color': _colorJson(color),
+    'color': colorToJson(color),
     'width': _round(width, 100),
-    if (fill != null) 'fill': _colorJson(fill!),
+    if (fill != null) 'fill': colorToJson(fill!),
     if (line != LineStyle.solid) 'line': line.name,
     if (cuts.isNotEmpty) 'cuts': [for (final c in cuts) c.toJson()],
   };
@@ -716,7 +718,7 @@ final class ShapeItem extends BoardItem {
         .where((k) => k.name == json['shape'])
         .firstOrNull;
     if (kind == null) throw FormatException('unknown shape: ${json['shape']}');
-    final color = _colorFrom(json['color']);
+    final color = colorFromJson(json['color']);
     return ShapeItem(
       kind: kind,
       a: _offsetFrom(json['a']),
@@ -724,7 +726,7 @@ final class ShapeItem extends BoardItem {
       color: color,
       width: _num(json, 'width', min: 0),
       fill: json['fill'] != null
-          ? _colorFrom(json['fill'])
+          ? colorFromJson(json['fill'])
           // Boards from 0.3.x: "filled" meant the outline colour at 22%.
           : (json['filled'] == true ? color.withValues(alpha: 0.22) : null),
       line: _enumFrom(LineStyle.values, json['line'], LineStyle.solid),
@@ -927,7 +929,7 @@ final class LineItem extends BoardItem {
     'type': 'line',
     'a': _offsetJson(a),
     'b': _offsetJson(b),
-    'color': _colorJson(color),
+    'color': colorToJson(color),
     'width': _round(width, 100),
     if (start != TipStyle.none) 'start': start.name,
     if (end != TipStyle.none) 'end': end.name,
@@ -945,7 +947,7 @@ final class LineItem extends BoardItem {
     return LineItem(
       a: _offsetFrom(json['a']),
       b: _offsetFrom(json['b']),
-      color: _colorFrom(json['color']),
+      color: colorFromJson(json['color']),
       width: _num(json, 'width', min: 0),
       start: tip('start', 'startTip'),
       end: tip('end', 'endTip'),
@@ -1019,7 +1021,7 @@ class TextItemStyle {
   Map<String, dynamic> toJson() => {
     'font': font,
     'size': _round(size, 100),
-    'color': _colorJson(color),
+    'color': colorToJson(color),
     if (bold) 'bold': true,
     if (italic) 'italic': true,
     if (underline) 'underline': true,
@@ -1029,7 +1031,7 @@ class TextItemStyle {
   factory TextItemStyle.fromJson(Map<String, dynamic> json) => TextItemStyle(
     font: json['font'] is String ? json['font'] as String : inter,
     size: _num(json, 'size', min: 1),
-    color: _colorFrom(json['color']),
+    color: colorFromJson(json['color']),
     bold: json['bold'] == true,
     italic: json['italic'] == true,
     underline: json['underline'] == true,
@@ -1167,7 +1169,7 @@ final class NoteItem extends BoardItem {
     'type': 'note',
     'rect': _rectJson(rect),
     'text': text,
-    'color': _colorJson(color),
+    'color': colorToJson(color),
   };
 
   factory NoteItem.fromJson(Map<String, dynamic> json) {
@@ -1176,7 +1178,7 @@ final class NoteItem extends BoardItem {
     return NoteItem(
       rect: _rectFrom(json['rect']),
       text: text,
-      color: _colorFrom(json['color']),
+      color: colorFromJson(json['color']),
     );
   }
 }
