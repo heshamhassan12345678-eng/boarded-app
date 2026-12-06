@@ -713,6 +713,18 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       }
       return Stack(
         children: [
+          // A light edge outside the frame, so it shows on dark pages too.
+          Positioned.fromRect(
+            rect: box.inflate(1.5),
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: _halo, width: 1.5),
+                  borderRadius: BorderRadius.circular(5.5),
+                ),
+              ),
+            ),
+          ),
           Positioned.fromRect(
             rect: box,
             child: IgnorePointer(
@@ -1297,6 +1309,9 @@ abstract class SurfaceBackground implements Listenable {
   );
 }
 
+/// The light edge under outlines and frames (dark pages).
+const Color _halo = Color(0xCCFFFFFF);
+
 /// A background shown as one picture while the page moves (see
 /// [SurfaceBackground.pictureWhileMoving]); [version] counts its changes, so a
 /// changed background gets a new picture at once.
@@ -1420,6 +1435,12 @@ class _LivePainter extends CustomPainter {
       stroke.paint(canvas);
       canvas.restore();
     }
+    // Each outline has a light edge under it, so it shows on dark pages too
+    // (on white pages the edge cannot be seen).
+    final halo = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..color = _halo;
     final at = live.eraserAt;
     if (at != null) {
       canvas
@@ -1428,6 +1449,7 @@ class _LivePainter extends CustomPainter {
           live.eraserRadius,
           Paint()..color = const Color(0x22000000),
         )
+        ..drawCircle(at, live.eraserRadius, halo)
         ..drawCircle(
           at,
           live.eraserRadius,
@@ -1441,6 +1463,7 @@ class _LivePainter extends CustomPainter {
     if (box != null) {
       canvas
         ..drawRect(box, Paint()..color = const Color(0x144C8DFF))
+        ..drawRect(box, halo)
         ..drawRect(
           box,
           Paint()
@@ -1453,6 +1476,7 @@ class _LivePainter extends CustomPainter {
       final path = Path()..addPolygon(live.lasso, true);
       canvas
         ..drawPath(path, Paint()..color = const Color(0x144C8DFF))
+        ..drawPath(path, halo)
         ..drawPath(
           path,
           Paint()
