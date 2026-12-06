@@ -13,6 +13,7 @@ import 'dart:ui' as ui;
 
 import 'package:boarded/board/board_document.dart';
 import 'package:boarded/drawing/item_painter.dart';
+import 'package:boarded/drawing/ink_chunks.dart';
 import 'package:boarded/drawing/items.dart';
 import 'package:boarded/drawing/live_stroke.dart';
 import 'package:boarded/drawing/page_content.dart';
@@ -155,6 +156,66 @@ void main() {
       recordAll(board).dispose(); // paths cached, as on a board in use
       final ms = timeIt(() => recordAll(board).dispose(), runs: 9);
       report('v0.4.0 add a line to a full board (record)', ms);
+    });
+  });
+
+  group('moving and zooming (v0.4.1)', () {
+    test('v0.4.1 chunks: frame, whole board and 3x zoom', () async {
+      final ink = InkChunks()..update(board);
+      Future<void> frame(double scale, Offset offset) {
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder)
+          ..save()
+          ..translate(offset.dx, offset.dy)
+          ..scale(scale);
+        ink.paint(
+          canvas,
+          ui.Rect.fromLTWH(
+            -offset.dx / scale,
+            -offset.dy / scale,
+            1280 / scale,
+            800 / scale,
+          ),
+        );
+        canvas.restore();
+        return raster(recorder.endRecording());
+      }
+
+      final empty = await timeItAsync(() {
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder);
+        return raster(recorder.endRecording());
+      });
+      final fit = await timeItAsync(
+        () => frame(0.25, -bounds.topLeft * 0.25),
+        runs: 7,
+      );
+      report('v0.4.1 chunks: frame, whole board (zoom 25%)', fit - empty);
+      final centre = bounds.center;
+      final zoomed = await timeItAsync(
+        () => frame(3, const Offset(640, 400) - centre * 3),
+        runs: 7,
+      );
+      report('v0.4.1 chunks: frame, zoomed in (300%)', zoomed - empty);
+      ink.dispose();
+    });
+
+    test('v0.4.1 chunks: one more line on a full board', () {
+      final ink = InkChunks()..update(board);
+      final extra = Stroke(
+        kind: StrokeKind.pen,
+        color: const ui.Color(0xFF000000),
+        width: 3,
+        points: longLine(80),
+      );
+      var flip = false;
+      final with1 = [...board, extra];
+      final ms = timeIt(() {
+        // Alternate: add the line, take it away (each is one edit).
+        ink.update((flip = !flip) ? with1 : board);
+      }, runs: 31);
+      report('v0.4.1 chunks: add a line to a full board (record)', ms);
+      ink.dispose();
     });
   });
 

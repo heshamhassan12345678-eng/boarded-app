@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +19,7 @@ import 'lasso_cut.dart';
 import 'live_stroke.dart';
 import 'edit_requests.dart';
 import 'image_library.dart';
+import 'ink_chunks.dart';
 import 'item_painter.dart';
 import 'zoom_pan.dart';
 
@@ -85,7 +85,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   bool _waitForAllUp = false;
   double _panZoomScale = 1;
   final _Live _live = _Live();
-  final _InkCache _ink = _InkCache();
+  final InkChunks _ink = InkChunks();
   Selection? _ownSelection;
 
   ZoomPan get _view => widget.viewport;
@@ -1244,37 +1244,6 @@ class _Live extends ChangeNotifier {
   void changed() => notifyListeners();
 }
 
-/// The page's strokes recorded once into a Picture and replayed until they change.
-class _InkCache {
-  PageContent? _content;
-  int _revision = -1;
-  ui.Picture? _picture;
-
-  int _imagesVersion = -1;
-
-  ui.Picture pictureFor(PageContent content, ImageLibrary? images) {
-    final imagesVersion = images?.version ?? 0;
-    if (_picture != null &&
-        identical(content, _content) &&
-        content.revision == _revision &&
-        imagesVersion == _imagesVersion) {
-      return _picture!;
-    }
-    _picture?.dispose();
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    for (final item in content.items) {
-      paintItem(canvas, item, images: images);
-    }
-    _content = content;
-    _revision = content.revision;
-    _imagesVersion = imagesVersion;
-    return _picture = recorder.endRecording();
-  }
-
-  void dispose() => _picture?.dispose();
-}
-
 /// Something drawn under a surface's ink, in page coordinates (a PDF's pages).
 abstract class SurfaceBackground implements Listenable {
   /// Paints what lies in [visible] (page coordinates); [pixelsPerUnit] says how
@@ -1315,17 +1284,22 @@ class _InkPainter extends CustomPainter {
 
   final PageContent content;
   final ZoomPan view;
-  final _InkCache cache;
+  final InkChunks cache;
   final ImageLibrary? images;
 
   @override
   void paint(Canvas canvas, Size size) {
+    cache.update(content.items, images: images);
+    final visible = Rect.fromPoints(
+      view.toPage(Offset.zero),
+      view.toPage(Offset(size.width, size.height)),
+    );
     canvas
       ..save()
       ..translate(view.offset.dx, view.offset.dy)
-      ..scale(view.scale)
-      ..drawPicture(cache.pictureFor(content, images))
-      ..restore();
+      ..scale(view.scale);
+    cache.paint(canvas, visible);
+    canvas.restore();
   }
 
   @override
