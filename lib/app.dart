@@ -10,7 +10,7 @@ import 'storage/board_store.dart';
 import 'storage/settings_store.dart';
 import 'theme.dart';
 
-class BoardedApp extends StatelessWidget {
+class BoardedApp extends StatefulWidget {
   const BoardedApp({
     super.key,
     this.store,
@@ -40,19 +40,38 @@ class BoardedApp extends StatelessWidget {
   final PdfNotesStore? pdfNotes;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Boarded',
-    debugShowCheckedModeBanner: false,
-    theme: boardedTheme(),
-    home: BoardScreen(
-      store: store ?? FileBoardStore(),
-      exitApp: exitApp,
-      settings: settings,
-      images: images,
-      pickImage: pickImage,
-      pdfLibrary: pdfLibrary,
-      pdfOpener: pdfOpener,
-      pdfNotes: pdfNotes,
+  State<BoardedApp> createState() => _BoardedAppState();
+}
+
+class _BoardedAppState extends State<BoardedApp> {
+  /// "Show speed" in the menu: frame times drawn over the app.
+  final ValueNotifier<bool> _speedMeter = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _speedMeter.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: _speedMeter,
+    builder: (context, showSpeed, _) => MaterialApp(
+      title: 'Boarded',
+      debugShowCheckedModeBanner: false,
+      showPerformanceOverlay: showSpeed,
+      theme: boardedTheme(),
+      home: BoardScreen(
+        store: widget.store ?? FileBoardStore(),
+        exitApp: widget.exitApp,
+        settings: widget.settings,
+        images: widget.images,
+        pickImage: widget.pickImage,
+        pdfLibrary: widget.pdfLibrary,
+        pdfOpener: widget.pdfOpener,
+        pdfNotes: widget.pdfNotes,
+        speedMeter: _speedMeter,
+      ),
     ),
   );
 }

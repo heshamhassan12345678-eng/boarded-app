@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:boarded/app.dart';
 import 'package:boarded/storage/board_store.dart';
+import 'package:boarded/storage/settings_store.dart';
 import 'package:boarded/tools/tool.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -352,4 +353,46 @@ void main() {
       expect(store.saves, 0);
     },
   );
+
+  testWidgets('the speed meter turns on, and stays on next time', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final settings = MemorySettingsStore();
+    bool overlayOn() => tester
+        .widget<MaterialApp>(find.byType(MaterialApp))
+        .showPerformanceOverlay;
+
+    await tester.pumpWidget(
+      BoardedApp(store: MemoryBoardStore(), settings: settings),
+    );
+    await tester.pump();
+    expect(overlayOn(), isFalse);
+    await tester.tap(find.byKey(const ValueKey('actions-handle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Show speed'), findsOneWidget);
+    expect(find.text('Frame times, to check for lag'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('action-show-speed')));
+    await tester.pumpAndSettle();
+    expect(overlayOn(), isTrue);
+    expect(settings.values['showSpeed'], isTrue);
+
+    // Next time the app starts, it is still on.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      BoardedApp(store: MemoryBoardStore(), settings: settings),
+    );
+    await tester.pump();
+    expect(overlayOn(), isTrue);
+    // And it can be turned off again.
+    await tester.tap(find.byKey(const ValueKey('actions-handle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hide speed'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('action-show-speed')));
+    await tester.pumpAndSettle();
+    expect(overlayOn(), isFalse);
+    expect(settings.values['showSpeed'], isFalse);
+  });
 }

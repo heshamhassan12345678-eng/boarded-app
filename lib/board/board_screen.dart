@@ -51,6 +51,7 @@ class BoardScreen extends StatefulWidget {
     required this.store,
     this.exitApp,
     this.settings,
+    this.speedMeter,
     this.images,
     this.pickImage,
     this.pdfLibrary,
@@ -66,6 +67,9 @@ class BoardScreen extends StatefulWidget {
 
   /// Settings kept between sessions (the class list); settings.json by default.
   final SettingsStore? settings;
+
+  /// Whether frame times are drawn over the app ("Show speed" in the menu).
+  final ValueNotifier<bool>? speedMeter;
 
   /// Pictures on the board; the app's data folder by default.
   final ImageLibrary? images;
@@ -247,9 +251,22 @@ class _BoardScreenState extends State<BoardScreen> {
         _closePdf();
       },
     );
+    final speed = BoardAction(
+      key: 'action-show-speed',
+      icon: 'speed',
+      title: (widget.speedMeter?.value ?? false) ? 'Hide speed' : 'Show speed',
+      subtitle: 'Frame times, to check for lag',
+      onTap: _toggleSpeed,
+    );
     return switch (_mode) {
-      _Mode.board => [pdfMode, splitLeft, splitRight],
-      _Mode.pdf => [board, splitLeft, splitRight, if (_pdf != null) other],
+      _Mode.board => [pdfMode, splitLeft, splitRight, speed],
+      _Mode.pdf => [
+        board,
+        splitLeft,
+        splitRight,
+        if (_pdf != null) other,
+        speed,
+      ],
       _Mode.split => [
         board,
         pdfMode,
@@ -261,8 +278,21 @@ class _BoardScreenState extends State<BoardScreen> {
           onTap: () => _setMode(_Mode.split, boardLeft: !_boardLeft),
         ),
         if (_pdf != null) other,
+        speed,
       ],
     };
+  }
+
+  Future<void> _toggleSpeed() async {
+    final meter = widget.speedMeter;
+    if (meter == null) return;
+    setState(() => meter.value = !meter.value);
+    try {
+      final values = await _settings.load();
+      await _settings.save({...values, 'showSpeed': meter.value});
+    } catch (e) {
+      debugPrint('Boarded: could not keep the speed setting ($e).');
+    }
   }
 
   static Future<Directory> _imagesFolder() async => Directory(
@@ -285,6 +315,11 @@ class _BoardScreenState extends State<BoardScreen> {
     );
     _tools.addListener(_toolsChanged);
     _load();
+    _settings.load().then((values) {
+      if (mounted && values['showSpeed'] == true) {
+        widget.speedMeter?.value = true;
+      }
+    }, onError: (Object _) {});
     totalMemoryBytes().then((total) => _pdfBudget = PdfBudget.forMemory(total));
   }
 
