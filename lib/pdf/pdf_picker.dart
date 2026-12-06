@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import '../widgets/controls.dart';
 import 'pdf_library.dart';
+import 'search.dart';
 import 'thumbnails.dart';
 
 /// The PDF picker (concept: "shows all PDFs on the device; tile = thumbnail + name"):
@@ -34,6 +35,8 @@ class _PdfPickerState extends State<PdfPicker> {
   List<PdfEntry>? _entries;
   bool _needsAccess = false;
   late final AppLifecycleListener _lifecycle;
+  final TextEditingController _search = TextEditingController();
+  final ScrollController _scroll = ScrollController();
 
   @override
   void initState() {
@@ -46,6 +49,8 @@ class _PdfPickerState extends State<PdfPicker> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -80,7 +85,10 @@ class _PdfPickerState extends State<PdfPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = _entries;
+    final query = _search.text.trim();
+    final entries = _entries
+        ?.where((e) => matchesSearch(e.name, query))
+        .toList();
     return ColoredBox(
       key: const ValueKey('pdf-picker'),
       color: const Color(0xFFF1F3F4),
@@ -123,6 +131,47 @@ class _PdfPickerState extends State<PdfPicker> {
                   ],
                 ],
               ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 44,
+                child: TextField(
+                  key: const ValueKey('pdf-search'),
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  style: const TextStyle(color: Color(0xFF202124)),
+                  decoration: InputDecoration(
+                    hintText: 'Search by name',
+                    prefixIcon: const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: SymbolIcon(
+                        'search',
+                        size: 20,
+                        color: Color(0xFF5F6368),
+                      ),
+                    ),
+                    suffixIcon: query.isEmpty && _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            key: const ValueKey('pdf-search-clear'),
+                            tooltip: 'Clear',
+                            onPressed: () => setState(_search.clear),
+                            icon: const SymbolIcon(
+                              'close',
+                              size: 20,
+                              color: Color(0xFF5F6368),
+                            ),
+                          ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
               if (_needsAccess)
                 Card(
                   margin: const EdgeInsets.only(top: 12),
@@ -143,27 +192,45 @@ class _PdfPickerState extends State<PdfPicker> {
                 child: entries == null
                     ? const SizedBox.shrink()
                     : entries.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'No PDFs found yet. Use "Open a PDF..." to choose one.',
-                          style: TextStyle(color: Color(0xFF5F6368)),
+                          query.isEmpty
+                              ? 'No PDFs found yet. Use "Open a PDF..." to choose one.'
+                              : 'No files match "$query"',
+                          style: const TextStyle(color: Color(0xFF5F6368)),
                         ),
                       )
-                    : GridView.builder(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 170,
-                              mainAxisSpacing: 16,
-                              crossAxisSpacing: 16,
-                              childAspectRatio: 0.66,
+                    : Scrollbar(
+                        controller: _scroll,
+                        thumbVisibility: true,
+                        interactive: true,
+                        thickness: 10,
+                        radius: const Radius.circular(5),
+                        child: ScrollConfiguration(
+                          // One scroll bar on computers too, not two.
+                          behavior: ScrollConfiguration.of(context)
+                              .copyWith(scrollbars: false),
+                          child: GridView.builder(
+                            controller: _scroll,
+                            padding: const EdgeInsets.only(
+                              bottom: 24,
+                              right: 16,
                             ),
-                        itemCount: entries.length,
-                        itemBuilder: (context, i) => _Tile(
-                          key: ValueKey('pdf-tile-$i'),
-                          entry: entries[i],
-                          thumbnails: widget.thumbnails,
-                          onTap: () => widget.onOpen(entries[i].path),
+                            gridDelegate:
+                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 170,
+                                  mainAxisSpacing: 16,
+                                  crossAxisSpacing: 16,
+                                  childAspectRatio: 0.66,
+                                ),
+                            itemCount: entries.length,
+                            itemBuilder: (context, i) => _Tile(
+                              key: ValueKey('pdf-tile-$i'),
+                              entry: entries[i],
+                              thumbnails: widget.thumbnails,
+                              onTap: () => widget.onOpen(entries[i].path),
+                            ),
+                          ),
                         ),
                       ),
               ),
@@ -208,7 +275,12 @@ class _Tile extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: _Thumbnail(path: entry.path, queue: thumbnails),
+                // Keyed by file: after a search, a tile shows its own picture.
+                child: _Thumbnail(
+                  key: ValueKey(entry.path),
+                  path: entry.path,
+                  queue: thumbnails,
+                ),
               ),
             ),
           ),
@@ -227,7 +299,7 @@ class _Tile extends StatelessWidget {
 
 /// The first page, drawn small (see [ThumbnailQueue]).
 class _Thumbnail extends StatefulWidget {
-  const _Thumbnail({required this.path, required this.queue});
+  const _Thumbnail({super.key, required this.path, required this.queue});
 
   final String path;
   final ThumbnailQueue queue;
