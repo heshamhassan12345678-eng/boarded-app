@@ -202,6 +202,50 @@ void main() {
   );
 
   testWidgets(
+    'page background: chalkboard green with squares, white writing, the panel',
+    (tester) => _withShadows(() async {
+      await _show(tester, const Size(1280, 800));
+      // White chalk: the pen's first colour.
+      await tester.tap(find.byKey(const ValueKey('tool-pen')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('pen-colour-0')));
+      await tester.pumpAndSettle();
+      // A right triangle on the squares, and a wavy line of "writing".
+      // A hand is never perfectly straight: a little wobble, as on a tablet.
+      List<Offset> side(Offset a, Offset b) => [
+        for (var i = 0; i <= 24; i++)
+          Offset.lerp(a, b, i / 24)! +
+              Offset(math.sin(i * 1.7) * 0.9, math.cos(i * 2.3) * 0.9),
+      ];
+      await _line(tester, [
+        ...side(const Offset(720, 560), const Offset(1040, 560)),
+        ...side(const Offset(1040, 560), const Offset(720, 320)),
+        ...side(const Offset(720, 320), const Offset(720, 560)),
+      ]);
+      await _line(tester, [
+        for (var i = 0; i <= 60; i++)
+          Offset(
+            700 + i * 6.0,
+            200 + 22 * math.sin(i / 3.2) + 10 * math.cos(i / 1.3),
+          ),
+      ]);
+      await tester.tap(find.byKey(const ValueKey('tool-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('more-background')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bg-colour-5')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bg-style-squares')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/board-background.png'),
+      );
+    }),
+    skip: !_enabled,
+  );
+
+  testWidgets(
     'drawing: finger, stylus pressure, highlighter, pixel eraser, eraser panel',
     (tester) => _withShadows(() async {
       await _show(tester, const Size(1280, 800));

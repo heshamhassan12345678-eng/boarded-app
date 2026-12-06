@@ -41,6 +41,7 @@ import '../tools/tool.dart';
 import '../tools/toolbar.dart';
 import '../widgets/controls.dart';
 import 'actions_menu.dart';
+import 'background_panel.dart';
 import 'board_document.dart';
 import 'page_switcher.dart';
 
@@ -101,6 +102,9 @@ class _BoardScreenState extends State<BoardScreen> {
 
   /// The tool whose panel is open beside the toolbar, if any.
   Tool? _panel;
+
+  /// "Page background" (from the 3-dot menu) is open beside the toolbar.
+  bool _backgroundOpen = false;
 
   late final SettingsStore _settings = widget.settings ?? FileSettingsStore();
   late final ImageLibrary _images =
@@ -556,7 +560,33 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   void _closePanels() {
-    if (_panel != null) setState(() => _panel = null);
+    if (_panel != null || _backgroundOpen) {
+      setState(() {
+        _panel = null;
+        _backgroundOpen = false;
+      });
+    }
+  }
+
+  void _openBackground() => setState(() {
+    _panel = null;
+    _backgroundOpen = true;
+  });
+
+  void _useBackgroundOnEveryPage() {
+    _document.useBackgroundOnEveryPage();
+    final n = _document.pageCount;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            n == 1
+                ? 'There is one page; new pages take this background too.'
+                : 'Background used on all $n pages.',
+          ),
+        ),
+      );
   }
 
   Widget? _panelFor(Tool tool) => switch (tool) {
@@ -569,6 +599,7 @@ class _BoardScreenState extends State<BoardScreen> {
     Tool.more => MorePanel(
       onOpen: _openMoreTool,
       onExit: isDesktop ? _exit : null,
+      onBackground: _mode == _Mode.pdf ? null : _openBackground,
     ),
     _ => null,
   };
@@ -815,6 +846,25 @@ class _BoardScreenState extends State<BoardScreen> {
                     onClose: () => setState(() => _windows.remove(tool)),
                     child: _windowBody(tool),
                   ),
+                ),
+              ),
+            ),
+          ),
+        // Page background: beside the toolbar, in the middle of the screen
+        // (it is tall: it scrolls when the screen is short).
+        if (_backgroundOpen && boardShown)
+          Positioned(
+            left: 12 + Toolbar.width + 14,
+            top: 12,
+            bottom: 12,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: KeyedSubtree(
+                key: const ValueKey('panel-background'),
+                child: BackgroundPanel(
+                  page: _document.currentPage.background,
+                  tools: _tools,
+                  onEveryPage: _useBackgroundOnEveryPage,
                 ),
               ),
             ),
