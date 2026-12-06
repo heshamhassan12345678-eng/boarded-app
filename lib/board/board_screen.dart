@@ -133,6 +133,9 @@ class _BoardScreenState extends State<BoardScreen> {
   late final PdfNotesStore _pdfNotes = widget.pdfNotes ?? FilePdfNotesStore();
   PdfOpener get _pdfOpener => widget.pdfOpener ?? openPdfFile;
 
+  /// The open PDF's pane (to turn its pages from the keyboard).
+  final GlobalKey<PdfPaneState> _pdfPane = GlobalKey();
+
   /// The PDF picker's first-page pictures, one PDF at a time, kept on disk.
   late final ThumbnailQueue _thumbnails = ThumbnailQueue(
     opener: _pdfOpener,
@@ -572,6 +575,13 @@ class _BoardScreenState extends State<BoardScreen> {
 
   void _undo() => _content.undo();
 
+  static final Map<LogicalKeyboardKey, int> _pageKeys = {
+    LogicalKeyboardKey.pageDown: 1,
+    LogicalKeyboardKey.arrowDown: 1,
+    LogicalKeyboardKey.pageUp: -1,
+    LogicalKeyboardKey.arrowUp: -1,
+  };
+
   /// Board shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo, Delete or
   /// Backspace delete the selection, Ctrl/Cmd+D duplicate it. While a text box has
   /// the keyboard, keys belong to it (Backspace types, Ctrl+Z undoes typing).
@@ -599,6 +609,9 @@ class _BoardScreenState extends State<BoardScreen> {
         (key == LogicalKeyboardKey.delete ||
             key == LogicalKeyboardKey.backspace)) {
       action = _deleteSelection;
+    } else if (!command && _onPdf && _pageKeys.containsKey(key)) {
+      // Page keys (and slide clickers, which send them) turn the PDF's pages.
+      action = () => _pdfPane.currentState?.turnPage(_pageKeys[key]!);
     }
     if (action == null) return KeyEventResult.ignored;
     action();
@@ -666,12 +679,14 @@ class _BoardScreenState extends State<BoardScreen> {
       );
     }
     return PdfPane(
+      key: _pdfPane,
       session: session,
       tools: _tools,
       selection: _pdfSelection,
       edits: _pdfEdits,
       images: _images,
       onTouched: () => _touched(pdf: true),
+      besidePills: _pdfRect.left < 1 && _pdfRect.width < 560,
     );
   }
 
