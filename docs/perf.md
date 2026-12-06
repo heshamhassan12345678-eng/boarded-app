@@ -50,6 +50,29 @@ undo, instead of on every frame.
 left for later. If the speed meter shows slow frames right after erasing on a real tablet, this is the next thing
 to change.
 
-**Check it on the tablet:** 3-dot menu → **Show speed** draws two graphs at the top of the screen. The upper graph
+**Check it on the tablet:** open the actions menu (the grey bar on the right) → **Show speed** draws two graphs at the top of the screen. The upper graph
 is the drawing work and the lower graph is the app's own work. Green bars are frames drawn in time; red bars are
 frames that took too long (that is the lag).
+
+## Page backgrounds (v0.4.2)
+
+The paper is drawn under the ink on its own layer, so writing never redraws it. It is redrawn only when the page
+moves or zooms. Measured on a 1920 × 1080 view; each number is the extra time over a plain page, from two runs.
+Differences under about 3 ms are within this machine's noise.
+
+| Paper | 100% zoom | 25% zoom (the farthest out) |
+|---|---|---|
+| Lines, squares, graph paper, handwriting lines | within noise | within noise |
+| Dots | within noise | 18.5–21.2 ms drawn directly; **2.6–2.9 ms** as one picture while moving |
+| Isometric | 3.9–8.2 ms | 25.2–26.4 ms drawn directly; **3.0–3.5 ms** as one picture while moving |
+
+How (`lib/drawing/paper.dart`):
+- **Only what is on screen.** Only lines that cross the screen are drawn, each family in one call.
+- **Skipped when too close.** Lines closer than 4 screen px are skipped, and from 4 to 8 px they fade in. Zoomed far
+  out, graph paper's small squares simply disappear instead of turning into a grey blur.
+- **Whole pixels, no smoothing.** Straight lines land on whole pixels, so they are drawn without edge smoothing. It
+  would change nothing on screen and made squares at 25% cost 10 ms.
+- **Dots and isometric become a picture while moving.** Their round dots and slanted lines need smoothing, so they
+  use the same picture-while-moving as the ink (`ink_snapshot.dart`), redrawn sharp 150 ms after the page stops.
+  - Taking that picture costs 51–68 ms here, once per gesture, and only for these two styles when zoomed far out.
+  - The other styles never take a picture, so they use no extra memory.

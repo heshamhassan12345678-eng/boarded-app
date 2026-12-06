@@ -1,8 +1,10 @@
-import 'dart:ui' show Color;
+import 'dart:ui' show Canvas, Color, Rect;
 
 import 'package:flutter/foundation.dart';
 
+import '../drawing/drawing_surface.dart' show SurfaceBackground;
 import '../drawing/items.dart' show colorFromJson, colorToJson;
+import '../drawing/paper.dart';
 
 /// The paper a page is drawn on.
 enum PaperStyle {
@@ -128,6 +130,31 @@ class PageBackground {
 }
 
 /// One page's background; changing it is saved like zoom (not an undo step).
-class PageBackgroundNotifier extends ValueNotifier<PageBackground> {
+/// The board's surface draws it under the ink.
+class PageBackgroundNotifier extends ValueNotifier<PageBackground>
+    implements SurfaceBackground {
   PageBackgroundNotifier([super.value = const PageBackground()]);
+
+  @override
+  Color get paper => value.colour;
+
+  /// Round dots and slanted lines cost the most to draw; the rest are straight
+  /// lines on whole pixels, cheap enough for every frame (see docs/perf.md).
+  @override
+  bool get pictureWhileMoving =>
+      value.style == PaperStyle.dots || value.style == PaperStyle.isometric;
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect visible,
+    double pixelsPerUnit,
+    double devicePixelRatio,
+  ) => paintPaper(
+    canvas,
+    visible,
+    pixelsPerUnit / devicePixelRatio,
+    value,
+    dpr: devicePixelRatio,
+  );
 }

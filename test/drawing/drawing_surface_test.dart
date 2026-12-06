@@ -1,5 +1,6 @@
 import 'dart:ui' show Color, Offset, PointerDeviceKind;
 
+import 'package:boarded/board/page_background.dart';
 import 'package:boarded/drawing/drawing_surface.dart';
 import 'package:boarded/drawing/page_content.dart';
 import 'package:boarded/drawing/items.dart';
@@ -16,7 +17,11 @@ class Rig {
   final tools = ToolController();
 }
 
-Future<Rig> pumpSurface(WidgetTester tester, {Rig? rig}) async {
+Future<Rig> pumpSurface(
+  WidgetTester tester, {
+  Rig? rig,
+  SurfaceBackground? background,
+}) async {
   final r = rig ?? Rig();
   tester.view.physicalSize = const Size(800, 600);
   tester.view.devicePixelRatio = 1;
@@ -30,6 +35,7 @@ Future<Rig> pumpSurface(WidgetTester tester, {Rig? rig}) async {
               content: r.content,
               viewport: r.viewport,
               tools: r.tools,
+              background: background,
             ),
           ),
         ],
@@ -57,6 +63,28 @@ Future<void> drag(
   }
   await g.up();
   await tester.pump();
+}
+
+/// A background that counts how often it is drawn.
+class CountingPaper extends ChangeNotifier implements SurfaceBackground {
+  CountingPaper({required this.picture});
+
+  final bool picture;
+  int paints = 0;
+
+  void change() => notifyListeners();
+
+  @override
+  Color get paper => const Color(0xFFFFFFFF);
+
+  @override
+  bool get pictureWhileMoving => picture;
+
+  @override
+  void paint(Canvas canvas, Rect visible, double pixelsPerUnit, double dpr) {
+    paints++;
+    canvas.drawRect(visible, Paint()..color = const Color(0xFFEEEEEE));
+  }
 }
 
 Stroke hline(double y) => Stroke(
@@ -178,6 +206,77 @@ void main() {
     expect(r.content.items, isEmpty);
     r.content.undo();
     expect(r.content.items, hasLength(2));
+  });
+
+  testWidgets(
+    'the eyedropper on an empty spot of a coloured page picks the page colour',
+    (tester) async {
+      const navy = Color(0xFF1B2B48);
+      final r = Rig();
+      final page = PageBackgroundNotifier(
+        const PageBackground(colour: navy, style: PaperStyle.squares),
+      );
+      addTearDown(page.dispose);
+      Color? picked;
+      r.tools.startEyedropper((c) => picked = c);
+      await pumpSurface(tester, rig: r, background: page);
+      await tester.tapAt(const Offset(415, 315));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump();
+      expect(picked, navy);
+    },
+  );
+
+  group('paper while moving', () {
+    testWidgets('heavy paper is one picture while the page moves', (
+      tester,
+    ) async {
+      final paper = CountingPaper(picture: true);
+      addTearDown(paper.dispose);
+      final r = await pumpSurface(tester, background: paper);
+      final first = paper.paints;
+      expect(first, greaterThan(0));
+      for (var i = 0; i < 6; i++) {
+        r.viewport.panBy(const Offset(7, 3));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(paper.paints - first, lessThanOrEqualTo(1), reason: 'one picture');
+      // Stopped: drawn sharp once more.
+      await tester.pump(const Duration(milliseconds: 200));
+      final settled = paper.paints;
+      // A change to the paper is drawn at once.
+      paper.change();
+      await tester.pump();
+      expect(paper.paints, greaterThan(settled));
+    });
+
+    testWidgets('light paper (and PDF pages) are drawn on every frame', (
+      tester,
+    ) async {
+      final paper = CountingPaper(picture: false);
+      addTearDown(paper.dispose);
+      final r = await pumpSurface(tester, background: paper);
+      final first = paper.paints;
+      for (var i = 0; i < 6; i++) {
+        r.viewport.panBy(const Offset(7, 3));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(paper.paints - first, 6);
+    });
+
+    test('dots and isometric paper ask for a picture while moving', () {
+      for (final style in PaperStyle.values) {
+        final page = PageBackgroundNotifier(PageBackground(style: style));
+        expect(
+          page.pictureWhileMoving,
+          style == PaperStyle.dots || style == PaperStyle.isometric,
+          reason: style.name,
+        );
+        page.dispose();
+      }
+    });
   });
 
   group('eraser size', () {

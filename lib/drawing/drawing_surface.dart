@@ -84,6 +84,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   final _Live _live = _Live();
   final InkChunks _ink = InkChunks();
   final InkSnapshot _snapshot = InkSnapshot();
+  final _PaperPicture _paper = _PaperPicture();
   Selection? _ownSelection;
 
   ZoomPan get _view => widget.viewport;
@@ -99,6 +100,8 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     super.initState();
     widget.content.addListener(_contentChanged);
     widget.viewport.addListener(_snapshot.viewChanged);
+    widget.viewport.addListener(_paper.snapshot.viewChanged);
+    widget.background?.addListener(_paper.changed);
     widget.tools.addListener(_toolsChanged);
     widget.edits?.addListener(_editRequested);
   }
@@ -126,6 +129,14 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       old.viewport.removeListener(_snapshot.viewChanged);
       widget.viewport.addListener(_snapshot.viewChanged);
       _snapshot.viewChanged();
+      old.viewport.removeListener(_paper.snapshot.viewChanged);
+      widget.viewport.addListener(_paper.snapshot.viewChanged);
+      _paper.snapshot.viewChanged();
+    }
+    if (old.background != widget.background) {
+      old.background?.removeListener(_paper.changed);
+      widget.background?.addListener(_paper.changed);
+      _paper.changed();
     }
     if (old.tools != widget.tools) {
       old.tools.removeListener(_toolsChanged);
@@ -141,11 +152,14 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   void dispose() {
     widget.content.removeListener(_contentChanged);
     widget.viewport.removeListener(_snapshot.viewChanged);
+    widget.viewport.removeListener(_paper.snapshot.viewChanged);
+    widget.background?.removeListener(_paper.changed);
     widget.tools.removeListener(_toolsChanged);
     widget.edits?.removeListener(_editRequested);
     _live.dispose();
     _ink.dispose();
     _snapshot.dispose();
+    _paper.snapshot.dispose();
     _ownSelection?.dispose();
     _text.dispose();
     _textFocus.dispose();
@@ -327,6 +341,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       _view.toPage(screen),
       radius: 6 / _view.scale,
       images: widget.images,
+      background: widget.background?.paper ?? const Color(0xFFFFFFFF),
     );
     widget.tools.addCustomColour(colour);
     apply(colour);
@@ -826,6 +841,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
                   background,
                   _view,
                   MediaQuery.devicePixelRatioOf(context),
+                  _paper,
                 ),
               ),
             ),
@@ -1258,23 +1274,66 @@ class _Live extends ChangeNotifier {
   void changed() => notifyListeners();
 }
 
-/// Something drawn under a surface's ink, in page coordinates (a PDF's pages).
+/// Something drawn under a surface's ink, in page coordinates (a PDF's pages,
+/// a board page's paper).
 abstract class SurfaceBackground implements Listenable {
-  /// Paints what lies in [visible] (page coordinates); [pixelsPerUnit] says how
-  /// sharp it must be.
-  void paint(Canvas canvas, Rect visible, double pixelsPerUnit);
+  /// The colour of an empty spot: what the eyedropper finds there.
+  Color get paper;
+
+  /// Whether it may be shown as one picture while the page moves and zooms
+  /// (drawn sharp again once it stops), because drawing it on every frame
+  /// would cost too much: dense paper, yes; a PDF, no (its pages arrive and
+  /// sharpen while it moves).
+  bool get pictureWhileMoving;
+
+  /// Paints what lies in [visible] (page coordinates); [pixelsPerUnit] (device
+  /// pixels) says how sharp it must be, [devicePixelRatio] how many device
+  /// pixels make one screen pixel.
+  void paint(
+    Canvas canvas,
+    Rect visible,
+    double pixelsPerUnit,
+    double devicePixelRatio,
+  );
+}
+
+/// A background shown as one picture while the page moves (see
+/// [SurfaceBackground.pictureWhileMoving]); [version] counts its changes, so a
+/// changed background gets a new picture at once.
+class _PaperPicture {
+  final InkSnapshot snapshot = InkSnapshot();
+  int version = 0;
+
+  void changed() => version++;
 }
 
 class _BackgroundPainter extends CustomPainter {
-  _BackgroundPainter(this.background, this.view, this.dpr)
-    : super(repaint: Listenable.merge([background, view]));
+  _BackgroundPainter(this.background, this.view, this.dpr, this.picture)
+    : super(repaint: Listenable.merge([background, view, picture.snapshot]));
 
   final SurfaceBackground background;
   final ZoomPan view;
   final double dpr;
+  final _PaperPicture picture;
 
   @override
   void paint(Canvas canvas, Size size) {
+    void draw(Canvas canvas, Rect visible) =>
+        background.paint(canvas, visible, view.scale * dpr, dpr);
+    if (background.pictureWhileMoving) {
+      picture.snapshot.paint(
+        canvas,
+        size,
+        view: view,
+        dpr: dpr,
+        items: const [],
+        imagesVersion: picture.version,
+        drawInk: draw,
+        drawItem: (_, _) {},
+      );
+      return;
+    }
+    picture.snapshot.clear();
     final visible = Rect.fromPoints(
       view.toPage(Offset.zero),
       view.toPage(Offset(size.width, size.height)),
@@ -1283,13 +1342,16 @@ class _BackgroundPainter extends CustomPainter {
       ..save()
       ..translate(view.offset.dx, view.offset.dy)
       ..scale(view.scale);
-    background.paint(canvas, visible, view.scale * dpr);
+    draw(canvas, visible);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_BackgroundPainter old) =>
-      old.background != background || old.view != view || old.dpr != dpr;
+      old.background != background ||
+      old.view != view ||
+      old.dpr != dpr ||
+      old.picture != picture;
 }
 
 class _InkPainter extends CustomPainter {

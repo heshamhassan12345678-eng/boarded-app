@@ -202,6 +202,9 @@ class InkSnapshot extends ChangeNotifier {
     );
   }
 
+  /// Lets go of the picture (it is not needed for now).
+  void clear() => _drop();
+
   void _drop() {
     _snap?.image.dispose();
     _snap = null;

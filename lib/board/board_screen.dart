@@ -664,6 +664,7 @@ class _BoardScreenState extends State<BoardScreen> {
         selection: _selection,
         images: _images,
         edits: _edits,
+        background: page.background,
       ),
     );
   }

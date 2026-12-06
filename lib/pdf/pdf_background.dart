@@ -14,8 +14,21 @@ class PdfBackground extends ChangeNotifier implements SurfaceBackground {
 
   final PdfSession session;
 
+  /// Between and around the pages the eyedropper finds white, as on a page.
   @override
-  void paint(Canvas canvas, Rect visible, double pixelsPerUnit) {
+  Color get paper => const Color(0xFFFFFFFF);
+
+  /// Pages arrive and sharpen while the PDF moves: always drawn as they are.
+  @override
+  bool get pictureWhileMoving => false;
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect visible,
+    double pixelsPerUnit,
+    double devicePixelRatio,
+  ) {
     final edge = Paint()
       ..color = const Color(0x22000000)
       ..style = PaintingStyle.stroke

@@ -12,6 +12,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:boarded/board/board_document.dart';
+import 'package:boarded/board/page_background.dart';
+import 'package:boarded/drawing/paper.dart';
 import 'package:boarded/drawing/item_painter.dart';
 import 'package:boarded/drawing/ink_chunks.dart';
 import 'package:boarded/drawing/ink_snapshot.dart';
@@ -392,5 +394,100 @@ void main() {
         pages.dispose();
       });
     }
+  });
+
+  group('page backgrounds (v0.4.2)', () {
+    test('paper under a 1920x1080 board, each style, 25% and 100%', () async {
+      const view = ui.Size(1920, 1080);
+      ui.Picture record(PageBackground bg, double scale) {
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder)..scale(scale);
+        paintPaper(
+          canvas,
+          ui.Rect.fromLTWH(13, 7, view.width / scale, view.height / scale),
+          scale,
+          bg,
+        );
+        return recorder.endRecording();
+      }
+
+      Future<void> frame(ui.Picture scene) async {
+        final image = await scene.toImage(1920, 1080);
+        await image.toByteData();
+        image.dispose();
+        scene.dispose();
+      }
+
+      final empty = await timeItAsync(
+        () => frame(record(const PageBackground(), 1)),
+        runs: 9,
+      );
+      report('v0.4.2 plain page frame, 1920x1080 (subtracted below)', empty);
+      for (final style in PaperStyle.values.skip(1)) {
+        for (final scale in [0.25, 1.0]) {
+          final bg = PageBackground(style: style);
+          final build = timeIt(() => record(bg, scale).dispose(), runs: 15);
+          final ms = await timeItAsync(() => frame(record(bg, scale)), runs: 9);
+          report(
+            'v0.4.2 ${style.name} at ${(scale * 100).round()}%: '
+            'record ${build.toStringAsFixed(2)}, frame +',
+            ms - empty,
+          );
+        }
+      }
+      // Dots and isometric paper are one picture while moving (as the ink is).
+      for (final style in [PaperStyle.dots, PaperStyle.isometric]) {
+        final bg = PageBackground(style: style);
+        final snapshot = InkSnapshot();
+        final zoom = ZoomPan(scale: 0.25);
+        Future<void> moving() {
+          final recorder = ui.PictureRecorder();
+          snapshot.paint(
+            ui.Canvas(recorder),
+            view,
+            view: zoom,
+            dpr: 1,
+            items: const [],
+            drawInk: (canvas, visible) =>
+                paintPaper(canvas, visible, zoom.scale, bg),
+            drawItem: (_, _) {},
+          );
+          return frame(recorder.endRecording());
+        }
+
+        final takes = <double>[];
+        for (var i = 0; i < 5; i++) {
+          snapshot.clear();
+          final watch = Stopwatch()..start();
+          await moving();
+          takes.add(watch.elapsedMicroseconds / 1000);
+        }
+        takes.sort();
+        report(
+          'v0.4.2 ${style.name} at 25%: taking the picture, once a gesture',
+          takes[2] - empty,
+        );
+        final ms = await timeItAsync(() {
+          zoom.panBy(const ui.Offset(3, 2));
+          snapshot.viewChanged();
+          return moving();
+        }, runs: 15);
+        report(
+          'v0.4.2 ${style.name} at 25%, picture: frame while moving +',
+          ms - empty,
+        );
+        snapshot.dispose();
+      }
+      // The densest case: the smallest size, zoomed out as far as it goes.
+      for (final style in [
+        PaperStyle.dots,
+        PaperStyle.graph,
+        PaperStyle.isometric,
+      ]) {
+        final bg = PageBackground(style: style, size: PageBackground.minSize);
+        final ms = await timeItAsync(() => frame(record(bg, 0.5)), runs: 9);
+        report('v0.4.2 ${style.name}, size 16 at 50%: frame +', ms - empty);
+      }
+    });
   });
 }
