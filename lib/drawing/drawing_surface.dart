@@ -68,10 +68,6 @@ class DrawingSurface extends StatefulWidget {
   /// Drawn under everything, with the same zoom and scroll (a PDF's pages).
   final SurfaceBackground? background;
 
-  /// Eraser sizes on screen, whatever the zoom.
-  static const double partEraserRadius = 10;
-  static const double pixelEraserRadius = 14;
-
   @override
   State<DrawingSurface> createState() => _DrawingSurfaceState();
 }
@@ -931,9 +927,8 @@ class _EraseAction extends _Action {
   Offset? _last;
   final List<Offset> _lasso = [];
 
-  double get _screenRadius => mode == EraserMode.pixel
-      ? DrawingSurface.pixelEraserRadius
-      : DrawingSurface.partEraserRadius;
+  /// The eraser's size on screen, whatever the zoom (set in its panel).
+  double get _screenRadius => (s.widget.tools.eraserSizeOf(mode) ?? 0) / 2;
 
   void _rub(Offset from, Offset to) {
     final content = s.widget.content, r = _screenRadius / s._view.scale;

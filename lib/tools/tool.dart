@@ -237,6 +237,8 @@ class ToolController extends ChangeNotifier {
   double _penWidth = 3;
   double _markerWidth = 22;
   EraserMode _eraserMode = EraserMode.part;
+  double _partEraserSize = defaultPartEraserSize;
+  double _pixelEraserSize = defaultPixelEraserSize;
   final List<Color> _customColours = [...penCustomDefaults];
   ShapeTool _shape = ShapeTool.rectangle;
   Color _shapeColor = const Color(0xFF000000);
@@ -259,6 +261,10 @@ class ToolController extends ChangeNotifier {
   static const double minMarkerWidth = 8, maxMarkerWidth = 60;
   static const double minArrowWidth = 1, maxArrowWidth = 20;
   static const double minShapeWidth = 1, maxShapeWidth = 20;
+
+  /// Eraser sizes: the diameter on screen, whatever the zoom.
+  static const double minEraserSize = 8, maxEraserSize = 160;
+  static const double defaultPartEraserSize = 20, defaultPixelEraserSize = 28;
 
   /// Colours offered for shape lines and fills, arrows and restyling.
   static const List<Color> styleColours = [
@@ -317,6 +323,27 @@ class ToolController extends ChangeNotifier {
   double get penWidth => _penWidth;
   double get markerWidth => _markerWidth;
   EraserMode get eraserMode => _eraserMode;
+
+  /// How big [mode] rubs, in screen pixels across; null for the lasso eraser,
+  /// which has no size. Each eraser keeps its own size.
+  double? eraserSizeOf(EraserMode mode) => switch (mode) {
+    EraserMode.part => _partEraserSize,
+    EraserMode.pixel => _pixelEraserSize,
+    EraserMode.lasso => null,
+  };
+
+  void setEraserSize(EraserMode mode, double size) {
+    final v = size.clamp(minEraserSize, maxEraserSize).toDouble();
+    switch (mode) {
+      case EraserMode.part:
+        _set(() => _partEraserSize = v);
+      case EraserMode.pixel:
+        _set(() => _pixelEraserSize = v);
+      case EraserMode.lasso:
+        break;
+    }
+  }
+
   List<Color> get customColours => List.unmodifiable(_customColours);
   ShapeTool get shape => _shape;
   Color get shapeColor => _shapeColor;

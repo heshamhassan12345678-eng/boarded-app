@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import '../widgets/controls.dart';
+import 'panels/panel_parts.dart';
 import 'tool.dart';
 
-/// Next to the eraser (concept: "Choose from the three eraser types").
+/// Next to the eraser (concept: "Choose from the three eraser types"). Choosing a
+/// type closes the panel; the size slider below works on the chosen eraser (the
+/// lasso eraser has no size).
 class EraserPanel extends StatelessWidget {
   const EraserPanel({super.key, required this.tools, required this.onChosen});
 
@@ -12,26 +15,54 @@ class EraserPanel extends StatelessWidget {
   final VoidCallback onChosen;
 
   @override
-  Widget build(BuildContext context) => Pill(
-    padding: const EdgeInsets.all(6),
-    child: IntrinsicWidth(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final mode in EraserMode.values)
-            _Option(
-              key: ValueKey('eraser-mode-${mode.name}'),
-              mode: mode,
-              chosen: tools.eraserMode == mode,
-              onTap: () {
-                tools.eraserMode = mode;
-                onChosen();
-              },
-            ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: tools,
+    builder: (context, _) {
+      final mode = tools.eraserMode, size = tools.eraserSizeOf(mode);
+      return Pill(
+        padding: const EdgeInsets.all(6),
+        child: IntrinsicWidth(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final m in EraserMode.values)
+                _Option(
+                  key: ValueKey('eraser-mode-${m.name}'),
+                  mode: m,
+                  chosen: mode == m,
+                  onTap: () {
+                    tools.eraserMode = m;
+                    onChosen();
+                  },
+                ),
+              if (size != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
+                  child: SizedBox(
+                    width: 220,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const PanelLabel('Size'),
+                        PanelSlider(
+                          key: const ValueKey('eraser-size'),
+                          value: size,
+                          min: ToolController.minEraserSize,
+                          max: ToolController.maxEraserSize,
+                          valueLabel: '${size.round()} px',
+                          onChanged: (v) => tools.setEraserSize(mode, v),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }
 

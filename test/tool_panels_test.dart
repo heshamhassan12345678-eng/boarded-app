@@ -49,6 +49,43 @@ void main() {
   group('shapes and arrows', shapesAndArrows);
   group('select', selectOnBoard);
 
+  testWidgets('the eraser panel sets the size of the chosen eraser', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openPanel(tester, 'eraser');
+    await tester.tap(find.text('Pixel eraser'));
+    await tester.pumpAndSettle();
+    await openPanel(tester, 'eraser');
+    final size = find.byKey(const ValueKey('eraser-size'));
+    expect(size, findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('panel-eraser')),
+        matching: find.text('28 px'),
+      ),
+      findsOneWidget,
+    );
+    await tester.drag(size, const Offset(60, 0));
+    await tester.pump();
+    expect(find.text('28 px'), findsNothing, reason: 'the pixel eraser grew');
+    expect(
+      find.byKey(const ValueKey('panel-eraser')),
+      findsOneWidget,
+      reason: 'the panel stays open while the slider moves',
+    );
+    // The part eraser kept its own size.
+    await tester.tap(find.text('Part eraser'));
+    await tester.pumpAndSettle();
+    await openPanel(tester, 'eraser');
+    expect(find.text('20 px'), findsOneWidget);
+    // The lasso eraser has no size.
+    await tester.tap(find.text('Lasso eraser'));
+    await tester.pumpAndSettle();
+    await openPanel(tester, 'eraser');
+    expect(find.byKey(const ValueKey('eraser-size')), findsNothing);
+  });
+
   testWidgets(
     'pen panel: the 24 standard colours; choosing one colours the ink',
     (tester) async {

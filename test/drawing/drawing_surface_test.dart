@@ -180,6 +180,55 @@ void main() {
     expect(r.content.items, hasLength(2));
   });
 
+  group('eraser size', () {
+    testWidgets('a bigger pixel eraser reaches further', (tester) async {
+      final r = Rig();
+      r.content.add(hline(100));
+      r.tools
+        ..choose(Tool.eraser)
+        ..eraserMode = EraserMode.pixel;
+      expect(r.tools.eraserSizeOf(EraserMode.pixel), 28);
+      await pumpSurface(tester, rig: r);
+      // 30 px from the line: out of reach of the standard 28 px eraser.
+      await drag(tester, const [Offset(200, 60), Offset(200, 70)]);
+      expect(r.content.items, hasLength(1), reason: 'not touched at 28 px');
+      r.tools.setEraserSize(EraserMode.pixel, 80);
+      await drag(tester, const [Offset(200, 60), Offset(200, 70)]);
+      expect(r.content.items, hasLength(2), reason: 'cut in two at 80 px');
+    });
+
+    testWidgets('the part eraser keeps its own size', (tester) async {
+      final r = Rig();
+      r.content.add(hline(100));
+      r.tools
+        ..choose(Tool.eraser)
+        ..eraserMode = EraserMode.part
+        ..setEraserSize(EraserMode.pixel, 160);
+      expect(r.tools.eraserSizeOf(EraserMode.part), 20);
+      await pumpSurface(tester, rig: r);
+      // 25 px from the line.
+      await drag(tester, const [Offset(150, 75), Offset(160, 75)]);
+      expect(r.content.items, hasLength(1), reason: 'part eraser is still 20');
+      r.tools.setEraserSize(EraserMode.part, 60);
+      await drag(tester, const [Offset(150, 75), Offset(160, 75)]);
+      expect(r.content.items, isEmpty);
+    });
+
+    test('sizes are kept within 8 to 160 px; the lasso has none', () {
+      final tools = ToolController()
+        ..setEraserSize(EraserMode.pixel, 2)
+        ..setEraserSize(EraserMode.part, 900);
+      expect(
+        tools.eraserSizeOf(EraserMode.pixel),
+        ToolController.minEraserSize,
+      );
+      expect(tools.eraserSizeOf(EraserMode.part), ToolController.maxEraserSize);
+      expect(ToolController.minEraserSize, 8);
+      expect(ToolController.maxEraserSize, 160);
+      expect(tools.eraserSizeOf(EraserMode.lasso), isNull);
+    });
+  });
+
   testWidgets('lasso eraser removes what the loop goes around, on release', (
     tester,
   ) async {
