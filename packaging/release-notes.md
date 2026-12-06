@@ -1,4 +1,4 @@
-**Early beta 0.4.0: PDF mode and split screen.** Choose a PDF from the picker (every PDF on the device, with thumbnails) or open any file, and write on it with all the tools; notes are kept for each PDF. Split screen puts the board on the left or right with a PDF beside it and a divider you can drag. Android APKs are now signed with Boarded's own key: from this version on, updates install over the old app (coming from 0.3.x, uninstall it once first).
+**Early beta 0.4.1: faster on low-end devices, and easier to move through PDFs.** Writing, moving and zooming a full board, and saving it, no longer lag (saving a full board used to freeze the app for about a fifth of a second); PDFs use a fraction of the memory. In PDF mode, the **‹ Page 3 / 12 ›** button turns pages (tap the number to go to any page), a scroll bar moves through the whole PDF, and the PDF picker has a search box and a scroll bar. *Show speed* in the 3-dot menu shows frame times. Android updates install over 0.4.0 and keep your boards.
 
 ### Which file do I download?
 

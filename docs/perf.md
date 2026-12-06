@@ -28,4 +28,28 @@ does part of that work.
 
 ## After the fixes (v0.4.1)
 
-Filled in as each fix lands.
+Ranges are from separate runs on the same machine.
+
+| What | v0.4.0 | v0.4.1 | How |
+|---|---|---|---|
+| One pen movement while writing, with pressure, 2,000 points so far | 1.9–2.8 ms | **0.05–0.09 ms** | The line grows in place: finished parts are built once, only the newest part is rebuilt (`lib/drawing/live_stroke.dart`) |
+| The same without pressure | 0.20–0.23 ms | **0.05–0.07 ms** | |
+| One frame while moving or zooming, whole full board in view | 60.3–60.6 ms | **3.8–6.1 ms** | The ink is shown as one picture while moving, drawn sharp again 150 ms after it stops (`ink_snapshot.dart`) |
+| The frame after a new line on a full board | about 60 ms (everything again) | **4.7–5.8 ms** | The new line is drawn on top of the picture |
+| Finishing a line on a full board (recording) | 2.7–5.4 ms | **0.17–0.91 ms** | Ink kept in chunks; only the changed chunk is recorded again (`ink_chunks.dart`) |
+| **Autosave of a full board** | **212–293 ms** | **4.8 ms** | Each item's saved text is made once and reused; after opening, items are prepared a few at a time (`BoardDocument.encode`). PDF notes are saved the same way |
+| PDF page pictures in memory (60 pages, 1,920 px pane) | 234 MB | **87 MB** (≤ 3 GB device), **177 MB** (4–6 GB) | A memory budget that follows the device; whole pages at most 2,048 px wide on small devices, and only the visible part drawn sharp when zoomed in (`pdf_pages.dart`) |
+| PDF picker pictures | Every tile opened its PDF, several at once, every visit | One PDF at a time, newest tile first; kept on disk, so the next visit opens none (`thumbnails.dart`) | |
+
+Taking the picture used while moving costs about two old frames (129–135 ms here: it covers the screen plus a
+quarter on each side). It happens once per gesture, or once things have been still for 150 ms after an erase or
+undo, instead of on every frame.
+
+**Not changed:** shapes and arrows partly rubbed out are still drawn on their own layer. 150 of them cost about
+4 ms more per full redraw than whole shapes, and full redraws are now rare, so the riskier clip-based drawing was
+left for later. If the speed meter shows slow frames right after erasing on a real tablet, this is the next thing
+to change.
+
+**Check it on the tablet:** 3-dot menu → **Show speed** draws two graphs at the top of the screen. The upper graph
+is the drawing work and the lower graph is the app's own work. Green bars are frames drawn in time; red bars are
+frames that took too long (that is the lag).

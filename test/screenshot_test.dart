@@ -611,4 +611,53 @@ void main() {
     }),
     skip: !_enabled,
   );
+
+  testWidgets(
+    'PDF picker: searching by name',
+    (tester) => _withShadows(() async {
+      await _show(
+        tester,
+        const Size(1280, 800),
+        pdfLibrary: MemoryPdfLibrary(onDevice: [worksheet, fractions]),
+      );
+      await openActions(tester, 'action-pdf-mode');
+      await settleIO(tester);
+      await tester.enterText(find.byKey(const ValueKey('pdf-search')), 'work');
+      await settleIO(tester);
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/pdf-search.png'),
+      );
+    }),
+    skip: !_enabled,
+  );
+
+  testWidgets(
+    'PDF mode: the page button, and the scroll bar naming the page',
+    (tester) => _withShadows(() async {
+      await _show(
+        tester,
+        const Size(1280, 800),
+        pdfLibrary: MemoryPdfLibrary(onDevice: [worksheet]),
+      );
+      await openActions(tester, 'action-pdf-mode');
+      await settleIO(tester);
+      await tester.tap(find.byKey(const ValueKey('pdf-tile-0')));
+      await settleIO(tester);
+      final thumb = tester.getCenter(
+        find.byKey(const ValueKey('pdf-scroll-thumb')),
+      );
+      final g = await tester.startGesture(thumb);
+      await g.moveBy(const Offset(0, 30));
+      await g.moveBy(const Offset(0, 260));
+      await settleIO(tester);
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/pdf-navigation.png'),
+      );
+      await g.up();
+      await tester.pumpAndSettle();
+    }),
+    skip: !_enabled,
+  );
 }
