@@ -143,5 +143,4 @@ Android armv8: https://www.virustotal.com/gui/file/459d13a847d2b1be8e13e7abe5698
 
 ## Trivia
 
-To update an android version you need to uninstall the previous one for now
 Expect bugs alot
