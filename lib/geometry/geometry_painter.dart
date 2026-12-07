@@ -21,33 +21,30 @@ int visibleTickStep(double screenPxPerStep) => screenPxPerStep >= 3
     ? 5
     : 10;
 
-/// Where the × of tool [t] is (surface coordinates): near its corner that is
-/// furthest up and right on screen, moved in towards the tool.
+/// Where the × of tool [t] is (surface coordinates): at a fixed place inside
+/// it, well away from its drawing edges (so a pen starting beside an edge
+/// never lands on it): the middle of the ruler's right end, just inside a set
+/// square's right angle, inside the protractor's right side. The compass's is
+/// beside its handle, clear of the handle's grip.
 Offset closeButtonAt(GeometryTool t, double unitsPerCm, ZoomPan view) {
   if (t.kind == GeometryKind.compass) {
     final parts = compassParts(t, unitsPerCm);
     final handle = view.toScreen(parts.handle);
     final along = view.toScreen(parts.pencil) - view.toScreen(parts.needle);
     final d = along.distance == 0 ? const Offset(1, 0) : along / along.distance;
-    return handle + d * 32;
+    return handle + d * 48;
   }
-  final middle = view.toScreen(toPage(t, _middleOf(t.kind), unitsPerCm));
-  Offset? best;
-  var bestScore = double.negativeInfinity;
-  for (final local in _corners(t.kind)) {
-    final p = view.toScreen(toPage(t, local, unitsPerCm));
-    final score = p.dx - p.dy;
-    if (score > bestScore) {
-      bestScore = score;
-      best = p;
-    }
-  }
-  final towards = middle - best!;
-  final inwards = towards.distance == 0
-      ? Offset.zero
-      : towards / towards.distance * 22;
-  return best + inwards;
+  return view.toScreen(toPage(t, _closeAt(t.kind), unitsPerCm));
 }
+
+/// Where the × sits on [kind], in its centimetres.
+Offset _closeAt(GeometryKind kind) => switch (kind) {
+  GeometryKind.ruler => const Offset(rulerLength / 2 - 1, 0),
+  GeometryKind.setSquare45 || GeometryKind.setSquare60 =>
+    (edgesOf(kind).first as StraightEdge).a + const Offset(1.4, -1.4),
+  GeometryKind.protractor => const Offset(4.5, -0.9),
+  GeometryKind.compass => Offset.zero,
+};
 
 /// The tool whose × is under [screen] (surface coordinates), the top one first.
 GeometryKind? closeButtonHit(GeometryTools g, ZoomPan view, Offset screen) {
@@ -57,29 +54,6 @@ GeometryKind? closeButtonHit(GeometryTools g, ZoomPan view, Offset screen) {
   }
   return null;
 }
-
-Offset _middleOf(GeometryKind kind) =>
-    kind == GeometryKind.protractor ? const Offset(0, -3.5) : Offset.zero;
-
-List<Offset> _corners(GeometryKind kind) => switch (kind) {
-  GeometryKind.ruler => const [
-    Offset(-15.5, -1.6),
-    Offset(15.5, -1.6),
-    Offset(15.5, 1.6),
-    Offset(-15.5, 1.6),
-  ],
-  GeometryKind.setSquare45 || GeometryKind.setSquare60 => [
-    for (final e in edgesOf(kind).cast<StraightEdge>()) e.a,
-  ],
-  GeometryKind.protractor => [
-    const Offset(protractorRadius, protractorStrip),
-    const Offset(-protractorRadius, protractorStrip),
-    for (var d = 0; d <= 180; d += 15)
-      Offset(math.cos(-d * math.pi / 180), math.sin(-d * math.pi / 180)) *
-          protractorRadius,
-  ],
-  GeometryKind.compass => const [],
-};
 
 // The look (see the spec): clear plastic with dark marks.
 const Color _body = Color(0x8CFFFFFF);

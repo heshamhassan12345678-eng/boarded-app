@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:boarded/drawing/items.dart';
+import 'package:boarded/geometry/geometry_painter.dart';
 import 'package:boarded/geometry/geometry_tool.dart';
 import 'package:boarded/tools/tool.dart';
 import 'package:flutter/gestures.dart';
@@ -82,6 +83,26 @@ void main() {
     expectPoint(s.points.last, const Offset(400, 710));
     expect(r.of(GeometryKind.compass).pencilAngle, closeTo(90 * deg, 1e-6));
     expect(r.of(GeometryKind.compass).centre, needle);
+  });
+
+  testWidgets('grabbing the handle on its × side still turns it', (
+    tester,
+  ) async {
+    final r = compass();
+    await r.pump(tester);
+    final parts = compassParts(r.of(GeometryKind.compass), 40);
+    // 20 px from the handle's middle, towards the ×: still the handle.
+    final x = closeButtonAt(r.of(GeometryKind.compass), 40, r.viewport);
+    final towards = (x - parts.handle) / (x - parts.handle).distance;
+    final grab = parts.handle + towards * 20;
+    final g = await tester.startGesture(grab);
+    for (var d = 10; d <= 60; d += 10) {
+      await g.moveTo(turn(grab, d * deg));
+    }
+    await g.up();
+    await tester.pump();
+    expect(r.geometry.of(GeometryKind.compass), isNotNull);
+    expect(r.content.items, hasLength(1));
   });
 
   testWidgets('a full turn draws a closed circle, and no more', (tester) async {
