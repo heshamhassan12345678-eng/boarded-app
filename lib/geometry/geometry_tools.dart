@@ -1,4 +1,4 @@
-import 'dart:ui' show Color, Offset;
+import 'dart:ui' show Color, Offset, Size;
 
 import 'package:flutter/foundation.dart';
 
@@ -84,4 +84,13 @@ class GeometryTools extends ChangeNotifier {
 
   /// The painter drew them once more.
   void painted() => _paints++;
+}
+
+/// Page units per cm on a PDF laid out [layoutWidth] units wide, so the tools
+/// measure the printed page: from its first page's width in points (1/72 inch).
+double pdfUnitsPerCm(List<Size> pageSizesInPoints, double layoutWidth) {
+  const pointsPerCm = 72 / 2.54;
+  final width = pageSizesInPoints.isEmpty ? 0.0 : pageSizesInPoints.first.width;
+  if (width <= 0) return GeometryTools.boardUnitsPerCm;
+  return layoutWidth / (width / pointsPerCm);
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../geometry/geometry_tools.dart';
 import '../drawing/drawing_surface.dart';
 import '../drawing/edit_requests.dart';
 import '../drawing/image_library.dart';
@@ -23,6 +24,7 @@ class PdfPane extends StatefulWidget {
     this.onTouched,
     this.besidePills = false,
     this.besideHandle = false,
+    this.geometry,
   });
 
   final PdfSession session;
@@ -31,6 +33,9 @@ class PdfPane extends StatefulWidget {
   final EditRequests edits;
   final ImageLibrary? images;
   final VoidCallback? onTouched;
+
+  /// The geometry tools lying on this PDF.
+  final GeometryTools? geometry;
 
   /// The pane starts at the screen's left edge and is narrow: the page button
   /// goes above the zoom and undo buttons.
@@ -138,6 +143,7 @@ class PdfPaneState extends State<PdfPane> with SingleTickerProviderStateMixin {
                 selection: widget.selection,
                 edits: widget.edits,
                 background: _background,
+                geometry: widget.geometry,
               ),
             ),
           ),

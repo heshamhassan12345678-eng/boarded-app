@@ -631,8 +631,21 @@ class _BoardScreenState extends State<BoardScreen> {
   GeometryTools _boardGeometry(BoardPage page) => _geometry[page] ??=
       GeometryTools(unitsPerCm: GeometryTools.boardUnitsPerCm);
 
+  /// The geometry tools lying on each PDF, by its fingerprint, so a PDF
+  /// opened again in the same session finds them where they were.
+  final Map<String, GeometryTools> _pdfGeometry = {};
+
+  GeometryTools _pdfGeometryOf(PdfSession session) =>
+      _pdfGeometry[session.id] ??= GeometryTools(
+        unitsPerCm: pdfUnitsPerCm(
+          session.source.pageSizes,
+          session.layout.pageWidth,
+        ),
+      );
+
   /// The tools of the side touched last.
-  GeometryTools get _activeGeometry => _boardGeometry(_document.currentPage);
+  GeometryTools get _activeGeometry =>
+      _onPdf ? _pdfGeometryOf(_pdf!) : _boardGeometry(_document.currentPage);
 
   /// Lays [kind] in the middle of the visible page, or takes it away.
   void _toggleGeometry(GeometryKind kind) {
@@ -762,6 +775,7 @@ class _BoardScreenState extends State<BoardScreen> {
       onTouched: () => _touched(pdf: true),
       besidePills: _pdfRect.left < 1 && _pdfRect.width < 560,
       besideHandle: _pdfRect.right >= _screenSize.width - 1,
+      geometry: _pdfGeometryOf(session),
     );
   }
 
