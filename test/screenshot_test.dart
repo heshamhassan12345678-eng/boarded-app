@@ -7,6 +7,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:boarded/app.dart';
+import 'package:boarded/geometry/geometry_tool.dart';
+import 'package:boarded/board/page_background.dart';
+import 'package:boarded/drawing/drawing_surface.dart';
 import 'package:boarded/drawing/items.dart';
 import 'package:boarded/pdf/pdf_library.dart';
 import 'package:boarded/pdf/pdf_notes_store.dart';
@@ -435,6 +438,104 @@ void main() {
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/board-styles.png'),
       );
+    }),
+    skip: !_enabled,
+  );
+
+  testWidgets(
+    'geometry tools: a ruler, the protractor and the compass on squares',
+    (tester) => _withShadows(() async {
+      await _show(tester, const Size(1280, 800));
+      final surface = tester.widget<DrawingSurface>(
+        find.byType(DrawingSurface),
+      );
+      (surface.background! as PageBackgroundNotifier).value =
+          const PageBackground(style: PaperStyle.squares);
+      // Zoomed out a little so the 30 cm ruler fits.
+      surface.viewport.setView(0.6, Offset.zero);
+      final g = surface.geometry!;
+      Offset page(Offset screen) => surface.viewport.toPage(screen);
+      for (final (kind, at, angle) in [
+        (GeometryKind.ruler, const Offset(640, 230), -20 * math.pi / 180),
+        (GeometryKind.protractor, const Offset(400, 640), 0.0),
+        (GeometryKind.compass, const Offset(1010, 560), 0.0),
+      ]) {
+        g.toggle(kind, page(at));
+        g.update(g.of(kind)!.copyWith(centre: page(at), angle: angle));
+      }
+      await tester.pump();
+      final origin = tester.getTopLeft(find.byType(DrawingSurface));
+      Offset screen(GeometryKind kind, Offset local) =>
+          origin +
+          surface.viewport.toScreen(toPage(g.of(kind)!, local, g.unitsPerCm));
+      Future<TestGesture> along(List<Offset> points) async {
+        final pen = await tester.startGesture(
+          points.first,
+          kind: PointerDeviceKind.stylus,
+        );
+        for (final p in points.skip(1)) {
+          await pen.moveTo(p);
+        }
+        await tester.pump();
+        return pen;
+      }
+
+      // Along the ruler's top edge, 8 px outside it.
+      final up =
+          Offset(
+            math.sin(-20 * math.pi / 180),
+            -math.cos(-20 * math.pi / 180),
+          ) *
+          8;
+      await (await along([
+        screen(GeometryKind.ruler, const Offset(-12, -1.6)) + up,
+        screen(GeometryKind.ruler, const Offset(-3, -1.6)) + up,
+        screen(GeometryKind.ruler, const Offset(6, -1.6)) + up,
+      ])).up();
+      // An angle of 60° along the protractor's curve.
+      Offset mark(double degrees) => screen(
+        GeometryKind.protractor,
+        Offset(
+              math.cos(-degrees * math.pi / 180),
+              math.sin(-degrees * math.pi / 180),
+            ) *
+            8.4,
+      );
+      await (await along([mark(30), mark(60), mark(90)])).up();
+      // A full circle with the compass handle.
+      final handle =
+          origin +
+          surface.viewport.toScreen(
+            compassParts(g.of(GeometryKind.compass)!, g.unitsPerCm).handle,
+          );
+      final needle = screen(GeometryKind.compass, Offset.zero);
+      Offset round(double degrees) {
+        final d = handle - needle;
+        final a = degrees * math.pi / 180;
+        return needle +
+            Offset(
+              d.dx * math.cos(a) - d.dy * math.sin(a),
+              d.dx * math.sin(a) + d.dy * math.cos(a),
+            );
+      }
+
+      await (await along([
+        for (var d = 0; d <= 370; d += 10) round(d.toDouble()),
+      ])).up();
+      await tester.pump();
+      // The pen on its way along the ruler's lower edge: the length shows.
+      final down = -up;
+      final pen = await along([
+        screen(GeometryKind.ruler, const Offset(-10, 1.6)) + down,
+        screen(GeometryKind.ruler, const Offset(-2, 1.6)) + down,
+        screen(GeometryKind.ruler, const Offset(4.5, 1.6)) + down,
+      ]);
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/geometry.png'),
+      );
+      await pen.up();
+      await tester.pump();
     }),
     skip: !_enabled,
   );

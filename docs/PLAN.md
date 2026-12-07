@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size) and the 0.4.3 fixes are done.** Geometry tools and 3D shapes (M5) are next, at your request (2026-12-07); PowerPoint (I3) and M7 wait for the changes you want to make to them. Answers to the open questions are in section 5.
+Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size), the 0.4.3 fixes and the geometry tools (0.5.0) are done.** 3D shapes (0.5.1) are next, at your request (2026-12-07); PowerPoint (I3) and M7 wait for the changes you want to make to them. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -25,7 +25,7 @@ Every control in the annotated sketch, with what it does:
 | Marker | Settings: 6 highlighter inks, custom colours, weight, **Smart Drawing** | M3 drawing, M4 panel, M7 Smart Drawing |
 | Chosen pen or marker | "becomes a bit bigger and gets colored the chosen color" | **M2** done |
 | Eraser | "Choose from the three eraser types": **part** (removes a whole stroke or shape it touches), lasso, pixel | M3 |
-| Ruler | "contains geometric tools" | M5 |
+| Ruler | "contains geometric tools" | **M5a** done (0.5.0) |
 | Text | Settings bar: font (Inter), size (16), colour, bold, italic, underline, strikethrough | M4 |
 | Shapes | "Choose shape to add": 12 flat shapes + "All shapes", **plus 3D shapes**: cube, cuboid, cylinder, cone, sphere, pyramid, triangular prism, drawn as line drawings with dashed hidden edges, the way they are drawn in maths class | M4 (flat), M5 (3D) |
 | Arrow | Settings: thickness (100%), tip (2 styles), colour | M4 |
@@ -93,7 +93,8 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | I2 ✅ | Improvements 2 (0.4.2) | Board backgrounds per page (3-dot menu → *Page background*): colour, and plain / lines / squares / dots / graph paper / handwriting lines / isometric, size and line colour, *Use on every page*; board format 4. Paper fixed to the page, crisp, skipped when too dense; dots and isometric are one picture while moving ([perf.md](perf.md)). Outlines get a light edge on dark pages. Your additions: **eraser size** (part and pixel, each its own) and no tools over the PDF chooser until a PDF is open |
 | F ✅ | Fixes (0.4.3) | Straight mouse lines keep their corners (the finished line stays within half a pixel of the one drawn; erasing and lasso cuts keep the rest in place); keys do nothing to the hidden board behind the PDF chooser; no extra PDF redraw after scrolling; screenshots repeat exactly. README: Android updates need no uninstall (checked: one signing certificate, rising version codes) |
 | I3 | Improvements 3 (after M5) | PowerPoint (.pptx) inside Boarded with its own reader, one slide at a time, notes per slide |
-| M5 | Geometry (next) | Ruler, protractor, set square and compass that behave like real ones (laid on the page, drawn along); 3D shapes in the Shapes panel (resizable, dashed hidden edges) |
+| M5a ✅ | Geometry tools (0.5.0) | Ruler, protractor, set squares 45° and 30°/60°, compass that behave like real ones: laid on the page from the ruler button, slid with one finger and turned with two (clicking into 30°/45°), drawn along in perfectly straight lines and arcs with the length or angle shown, held with a finger while the pen draws; the compass opens with its pencil leg and draws with its handle. 1 cm = one default square; on PDFs a printed cm. Design: [specs/2026-12-07-geometry-design.md](superpowers/specs/2026-12-07-geometry-design.md), speed in [perf.md](perf.md) |
+| M5b | 3D shapes (0.5.1, next) | Cube, cuboid, cylinder, cone, sphere, pyramid, prism in the Shapes panel; turnable in 3D with a handle, hidden edges dashed |
 | M6 ✅ | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
 | M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, settings (including drawing with fingers after a stylus), tested on a tablet |
 

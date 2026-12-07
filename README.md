@@ -1,7 +1,7 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.4.3).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.5.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -14,7 +14,10 @@ A school whiteboard that is easy to use, light on resources, and comes with a ma
 | Faster (0.4.1) | Writing, moving and zooming a full board, saving, and PDFs use far less time and memory on low-end devices: see [docs/perf.md](docs/perf.md). *Show speed* in the menu shows it on your device |
 | New in 0.4.2 | **Page backgrounds:** each page has its own colour (white, cream, greys, black, chalkboard green, navy, or any colour) and paper (lines, squares, dots, graph paper, handwriting lines, isometric), with *Use on every page*. **Eraser size** for the part and pixel erasers. No tools over the PDF chooser until a PDF is open |
 | Fixed in 0.4.3 | Straight lines drawn with a mouse keep their corners (a square no longer turns into a blob), also after erasing part of them. Ctrl+Z and Delete no longer change the hidden board while the PDF chooser is open. One less redraw after scrolling a PDF |
-| Next | Geometry tools that work like real ones (ruler, protractor, set square, compass) and 3D shapes in the Shapes panel |
+| New in 0.5.0 | **Geometry tools that work like real ones:** the ruler button lays a ruler, a protractor, two set squares (45° and 30°/60°) or a compass on the page. Slide them with one finger, turn them with two, and draw perfectly straight lines and arcs along their edges; the compass draws circles |
+| Next | 3D shapes in the Shapes panel (0.5.1) |
+
+![A ruler turned on squares paper with a line drawn along it and "14.5 cm" showing, a protractor with an arc, and a compass that has drawn a circle](docs/screenshots/geometry.png)
 
 ![A chalkboard-green page with squares and white writing; the Page background panel is open](docs/screenshots/board-background.png)
 
@@ -42,6 +45,16 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
   has a tip for each end (none, open, triangle, dot, diamond, bar) and solid, dashed or dotted lines.
 - **Colours:** every colour can be picked from the board with the eyedropper and made see-through with *Opacity*.
   To change something already drawn, select it and tap the palette button on its bar.
+- **Geometry tools** (the ruler button): tap *Ruler*, *Protractor*, *Set square 45°*, *Set square 30°/60°* or
+  *Compass* to lay it in the middle of the page; tap it again, or its ×, to take it away. They lie on the page like
+  real ones: one finger slides a tool, two fingers turn it (it clicks into 30°, 45°, 60° and 90°), and they zoom with
+  the page. 1 cm on them is one square of the squares paper; on a PDF it is a centimetre of the printed page.
+  - **Drawing along them:** with the pen or highlighter, start just outside an edge and draw: the line comes out
+    perfectly straight against the edge, and its length shows. The protractor's curved edge draws arcs (the angle
+    shows). You can hold the tool with one finger while the pen draws.
+  - **Compass:** drag its pencil leg to open it (the radius shows), then drag the round handle on top around the
+    needle to draw; a full turn makes a circle. Drag the needle or a leg to move it.
+  - The tools are not part of the drawing (the erasers and select leave them alone) and are not saved.
 - **3-dot menu:** calculator, timer, stopwatch, sticky note, insert image, random name, dice. The tools open as small
   windows: drag them by the title bar, close them with ×.
 - **Page background** (3-dot menu): the page colour (+ or the eyedropper for any colour), the paper (plain, lines,

@@ -76,3 +76,28 @@ How (`lib/drawing/paper.dart`):
   use the same picture-while-moving as the ink (`ink_snapshot.dart`), redrawn sharp 150 ms after the page stops.
   - Taking that picture costs 51–68 ms here, once per gesture, and only for these two styles when zoomed far out.
   - The other styles never take a picture, so they use no extra memory.
+
+## Geometry tools (v0.5.0)
+
+The tools are drawn above the ink in a layer of their own, so the ink is never redrawn when a tool moves. The line
+being drawn along a tool, and its label, have a layer of their own too: drawing along a ruler redraws only that
+line, not the ruler. Nothing is redrawn while nothing moves (tested).
+
+Measured on a 1280 × 800 view with the CPU drawing of the test machine. A blank frame and a frame with the tools
+are timed back to back 41 times; each number is the median difference, from two runs.
+
+| What is drawn | 100% zoom | 400% zoom |
+|---|---|---|
+| The ruler alone | 1.4–1.6 ms | |
+| The protractor alone | 1.6–1.9 ms | |
+| A set square alone | 1.0–1.7 ms | |
+| The compass alone | 0.4 ms | |
+| All five at once | 5.1–5.6 ms (7.8 ms before the cache below) | 3.5–3.7 ms |
+
+How (`lib/geometry/geometry_painter.dart`):
+- **Marks made once.** The tick marks of each tool are one path and its numbers one picture, made once for each
+  density (every mm, every 5 mm, every cm) and drawn through the tool's position and turn.
+- **Fewer marks when crowded.** mm marks are left out when they would be under 3 px apart, and numbers when they
+  would overlap.
+
+Run: `flutter test tool/perf/bench_test.dart --plain-name geometry`.
