@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show Offset;
 
 import 'package:boarded/geometry/edge_drawing.dart';
 import 'package:boarded/geometry/geometry_tool.dart';
