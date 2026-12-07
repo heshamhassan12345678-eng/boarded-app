@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../geometry/geometry_gestures.dart';
 import '../geometry/geometry_painter.dart';
 import '../geometry/geometry_tools.dart';
 import '../theme.dart';
@@ -122,6 +123,12 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   @override
   void didUpdateWidget(DrawingSurface old) {
     super.didUpdateWidget(old);
+    if (old.content != widget.content ||
+        old.viewport != widget.viewport ||
+        old.geometry != widget.geometry) {
+      _hold?.cancel();
+      _hold = null;
+    }
     if (old.content != widget.content || old.viewport != widget.viewport) {
       _cancelAction();
       _selection.clear();
@@ -318,13 +325,11 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       _finishEditing();
       return;
     }
+    final touch = _isTouch(e.kind);
+    if (touch && _stylusDown != null) return; // a palm while writing
     final geometry = widget.geometry;
-    if (geometry != null) {
-      final closed = closeButtonHit(geometry, _view, e.localPosition);
-      if (closed != null) {
-        geometry.remove(closed);
-        return;
-      }
+    if (geometry != null && !geometry.isEmpty && _geometryDown(e, geometry)) {
+      return;
     }
     switch (e.kind) {
       case PointerDeviceKind.stylus || PointerDeviceKind.invertedStylus:
@@ -340,7 +345,6 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
           _begin(e.pointer, _PanAction(this, e.localPosition));
         }
       default: // touch and anything touch-like
-        if (_stylusDown != null) return; // a palm while writing
         _touches[e.pointer] = e.localPosition;
         if (_touches.length == 2) {
           _cancelAction();
@@ -352,6 +356,68 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
             _start(e);
           }
         }
+    }
+  }
+
+  static bool _isTouch(PointerDeviceKind kind) => switch (kind) {
+    PointerDeviceKind.stylus ||
+    PointerDeviceKind.invertedStylus ||
+    PointerDeviceKind.mouse => false,
+    _ => true,
+  };
+
+  /// A tool held by a pointer: sliding, or turning with a second finger. It is
+  /// apart from [_action], so a finger can hold the ruler while the pen draws.
+  GeometryGesture? _hold;
+
+  /// The ink the geometry tools draw with now: the highlighter's when it is
+  /// the chosen tool, otherwise the pen's.
+  InkChoice get _geometryInk {
+    final t = widget.tools;
+    return t.tool == Tool.marker
+        ? (
+            kind: StrokeKind.highlighter,
+            colour: t.markerColor,
+            width: t.markerWidth,
+          )
+        : (kind: StrokeKind.pen, colour: t.penColor, width: t.penWidth);
+  }
+
+  /// A pointer went down on the geometry tools: true when they took it.
+  bool _geometryDown(PointerDownEvent e, GeometryTools geometry) {
+    if (e.kind == PointerDeviceKind.mouse && e.buttons & kPrimaryButton == 0) {
+      return false; // other mouse buttons move the board
+    }
+    final touch = _isTouch(e.kind);
+    final hold = _hold;
+    if (hold != null && touch) {
+      // A second finger: it turns the held tool, or it is ignored (no pinch
+      // while a tool is held).
+      hold.addPointer(e.pointer, e.localPosition);
+      return true;
+    }
+    final hit = hitTest(geometry, _view, e.localPosition, mayDraw: false);
+    switch (hit) {
+      case null:
+        return false;
+      case RemoveHit(:final kind):
+        geometry.remove(kind);
+        return true;
+      case MoveHit():
+        if (hold == null) {
+          _hold = GeometryGesture(
+            geometry,
+            _view,
+            hit,
+            e.pointer,
+            e.localPosition,
+            ink: _geometryInk,
+            byTouch: touch,
+          );
+        }
+        return true;
+      default:
+        return false;
     }
   }
 
@@ -518,6 +584,11 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   }
 
   void _move(PointerMoveEvent e) {
+    final hold = _hold;
+    if (hold != null && hold.has(e.pointer)) {
+      hold.move(e.pointer, e.localPosition);
+      return;
+    }
     if (_touches.containsKey(e.pointer)) _touches[e.pointer] = e.localPosition;
     final pinch = _pinch;
     if (pinch != null && pinch.ids.contains(e.pointer)) {
@@ -531,6 +602,14 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
   void _up(PointerEvent e, {required bool cancelled}) {
     if (e.pointer == _stylusDown) _stylusDown = null;
+    final hold = _hold;
+    if (hold != null && hold.has(e.pointer)) {
+      if (hold.removePointer(e.pointer)) {
+        cancelled ? hold.cancel() : hold.finish();
+        _hold = null;
+      }
+      return;
+    }
     final wasTouch = _touches.remove(e.pointer) != null;
     if (_pinch != null && wasTouch) {
       _endPinch();
