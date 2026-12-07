@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1–M4, your extra requests, M6 (PDF mode + split screen) and the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size) are done.** PowerPoint (0.5.0) is next, then geometry tools and 3D shapes (M5). Answers to the open questions are in section 5.
+Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size) and the 0.4.3 fixes are done.** Geometry tools and 3D shapes (M5) are next, at your request (2026-12-07); PowerPoint (I3) and M7 wait for the changes you want to make to them. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -91,8 +91,9 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | M4+ ✅ | Before M5 (your requests, 0.3.1–0.3.2) | Pixel eraser cuts shapes and arrows; lasso cuts out what it circles; original coloured tool art; hand tool removed; 73 shapes in 7 folding groups; shape line colour, weight, solid/dashed/dotted, fill colour; arrow tips per end (none, open, triangle, dot, diamond, bar); sticky note colours; every colour with an eyedropper and opacity; a Style button that restyles what is selected. 172 tests |
 | I1 ✅ | Improvements 1 (0.4.1) | Speed on low-end devices, measured before and after ([perf.md](perf.md)): the line being written grows in place, the ink is one picture while moving, saving reuses each item's text, PDF pictures stay within a memory budget, picker pictures one at a time and kept on disk; *Show speed* switch. PDF page button with *Go to page*, PDF scroll bar, picker search and scroll bar. Design: [specs/2026-12-06-improvements-design.md](superpowers/specs/2026-12-06-improvements-design.md) |
 | I2 ✅ | Improvements 2 (0.4.2) | Board backgrounds per page (3-dot menu → *Page background*): colour, and plain / lines / squares / dots / graph paper / handwriting lines / isometric, size and line colour, *Use on every page*; board format 4. Paper fixed to the page, crisp, skipped when too dense; dots and isometric are one picture while moving ([perf.md](perf.md)). Outlines get a light edge on dark pages. Your additions: **eraser size** (part and pixel, each its own) and no tools over the PDF chooser until a PDF is open |
-| I3 | Improvements 3 (0.5.0) | PowerPoint (.pptx) inside Boarded with its own reader, one slide at a time, notes per slide |
-| M5 | Geometry | Ruler you can draw along, protractor, set square, compass; 3D shapes (resizable, dashed hidden edges) |
+| F ✅ | Fixes (0.4.3) | Straight mouse lines keep their corners (the finished line stays within half a pixel of the one drawn; erasing and lasso cuts keep the rest in place); keys do nothing to the hidden board behind the PDF chooser; no extra PDF redraw after scrolling; screenshots repeat exactly. README: Android updates need no uninstall (checked: one signing certificate, rising version codes) |
+| I3 | Improvements 3 (after M5) | PowerPoint (.pptx) inside Boarded with its own reader, one slide at a time, notes per slide |
+| M5 | Geometry (next) | Ruler, protractor, set square and compass that behave like real ones (laid on the page, drawn along); 3D shapes in the Shapes panel (resizable, dashed hidden edges) |
 | M6 ✅ | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
 | M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, settings (including drawing with fingers after a stylus), tested on a tablet |
 

@@ -1,4 +1,4 @@
-**Early beta 0.4.2: page backgrounds and eraser size.** Each board page can have its own colour (white, cream, light or dark grey, black, chalkboard green, navy, or any colour) and paper: lines, squares, dots, graph paper, handwriting lines or isometric, with a size and a line colour. Find it in the 3-dot menu under *Page background*; *Use on every page* gives all pages the same one. The part and pixel erasers now have a *Size* slider. In PDF mode the tools stay out of the way until you open a PDF. Boards saved by 0.4.2 need 0.4.2 or newer. Android updates install over 0.4.0 and 0.4.1 and keep your boards.
+**Early beta 0.4.3: fixes.** Straight lines drawn with a mouse keep their corners: a square no longer turns into a blob when you let go, and erasing or lasso-cutting part of a line leaves the rest where it was. While the PDF chooser is open, Ctrl+Z, redo and Delete no longer change the board hidden behind it. A PDF is no longer drawn once more after you stop scrolling. Boards from 0.4.2 open unchanged, and 0.4.2 opens boards saved by 0.4.3. Android updates install over 0.4.0 and newer and keep your boards.
 
 ### Which file do I download?
 

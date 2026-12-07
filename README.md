@@ -1,7 +1,7 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.4.2).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.4.3).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -13,7 +13,8 @@ A school whiteboard that is easy to use, light on resources, and comes with a ma
 | Also done | **PDF mode and split screen:** a picker with every PDF on the device (thumbnail and name, search by name), notes on PDFs with the same tools (kept per PDF), a page button and a scroll bar, split screen with the board on either side and a draggable divider |
 | Faster (0.4.1) | Writing, moving and zooming a full board, saving, and PDFs use far less time and memory on low-end devices: see [docs/perf.md](docs/perf.md). *Show speed* in the menu shows it on your device |
 | New in 0.4.2 | **Page backgrounds:** each page has its own colour (white, cream, greys, black, chalkboard green, navy, or any colour) and paper (lines, squares, dots, graph paper, handwriting lines, isometric), with *Use on every page*. **Eraser size** for the part and pixel erasers. No tools over the PDF chooser until a PDF is open |
-| Next | PowerPoint files inside Boarded, then geometry tools and 3D shapes |
+| Fixed in 0.4.3 | Straight lines drawn with a mouse keep their corners (a square no longer turns into a blob), also after erasing part of them. Ctrl+Z and Delete no longer change the hidden board while the PDF chooser is open. One less redraw after scrolling a PDF |
+| Next | Geometry tools that work like real ones (ruler, protractor, set square, compass) and 3D shapes in the Shapes panel |
 
 ![A chalkboard-green page with squares and white writing; the Page background panel is open](docs/screenshots/board-background.png)
 
