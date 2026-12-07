@@ -21,18 +21,9 @@ enum Tool {
 
   final String label;
 
-  /// Built so far; the others say when they arrive (see docs/PLAN.md).
-  bool get ready => switch (this) {
-    Tool.select ||
-    Tool.text ||
-    Tool.pen ||
-    Tool.marker ||
-    Tool.eraser ||
-    Tool.shapes ||
-    Tool.arrow ||
-    Tool.more => true,
-    _ => false,
-  };
+  /// Built so far: every tool now. One still to come returns false here and
+  /// says when it arrives instead of being chosen (see docs/PLAN.md).
+  bool get ready => true;
 }
 
 /// The three eraser types from the concept.

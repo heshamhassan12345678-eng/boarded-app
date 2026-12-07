@@ -18,6 +18,9 @@ import '../more/name_picker_window.dart';
 import '../more/timer_window.dart';
 import '../drawing/page_content.dart';
 import '../drawing/zoom_pan.dart';
+import '../geometry/geometry_panel.dart';
+import '../geometry/geometry_tool.dart';
+import '../geometry/geometry_tools.dart';
 import '../pdf/pdf_library.dart';
 import '../pdf/device_memory.dart';
 import '../pdf/pdf_notes_store.dart';
@@ -548,6 +551,11 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   void _toolTapped(Tool tool) {
+    if (tool == Tool.ruler) {
+      // The geometry tools: the pen stays chosen, ready to draw along them.
+      setState(() => _panel = _panel == Tool.ruler ? null : Tool.ruler);
+      return;
+    }
     if (tool == Tool.more) {
       // A menu, not a drawing tool: the chosen tool stays.
       setState(() => _panel = _panel == Tool.more ? null : Tool.more);
@@ -606,13 +614,31 @@ class _BoardScreenState extends State<BoardScreen> {
     Tool.shapes => ShapePanel(tools: _tools, onChosen: _closePanels),
     Tool.arrow => ArrowPanel(tools: _tools),
     Tool.text => TextPanel(tools: _tools),
+    Tool.ruler => GeometryPanel(
+      tools: _activeGeometry,
+      onToggle: _toggleGeometry,
+    ),
     Tool.more => MorePanel(
       onOpen: _openMoreTool,
       onExit: isDesktop ? _exit : null,
       onBackground: _mode == _Mode.pdf ? null : _openBackground,
     ),
-    _ => null,
   };
+
+  /// The geometry tools lying on each board page (kept while the app runs).
+  final Expando<GeometryTools> _geometry = Expando('geometry tools');
+
+  GeometryTools _boardGeometry(BoardPage page) => _geometry[page] ??=
+      GeometryTools(unitsPerCm: GeometryTools.boardUnitsPerCm);
+
+  /// The tools of the side touched last.
+  GeometryTools get _activeGeometry => _boardGeometry(_document.currentPage);
+
+  /// Lays [kind] in the middle of the visible page, or takes it away.
+  void _toggleGeometry(GeometryKind kind) {
+    final middle = _viewport.toPage(_activeRect.size.center(Offset.zero));
+    _activeGeometry.toggle(kind, middle);
+  }
 
   void _undo() => _content.undo();
 
@@ -709,6 +735,7 @@ class _BoardScreenState extends State<BoardScreen> {
         images: _images,
         edits: _edits,
         background: page.background,
+        geometry: _boardGeometry(page),
       ),
     );
   }
@@ -799,7 +826,12 @@ class _BoardScreenState extends State<BoardScreen> {
             top: 12,
             bottom: 76, // keep clear of the zoom and undo/redo pills
             child: Center(
-              child: Toolbar(tools: _tools, onTap: _toolTapped, links: _links),
+              child: Toolbar(
+                tools: _tools,
+                onTap: _toolTapped,
+                links: _links,
+                openPanel: _panel,
+              ),
             ),
           ),
         if (toolsShown)

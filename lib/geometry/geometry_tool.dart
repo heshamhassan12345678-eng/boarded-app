@@ -199,3 +199,33 @@ Offset toLocal(GeometryTool t, Offset page, double unitsPerCm) =>
 /// A direction in the tool (no length change) as a page direction.
 Offset turnToPage(GeometryTool t, Offset direction) =>
     _turn(direction, t.angle);
+
+/// Where a compass's parts are on the page: the needle point, the pencil tip,
+/// the hinge where the legs meet and the handle above it.
+typedef CompassParts = ({
+  Offset needle,
+  Offset pencil,
+  Offset hinge,
+  Offset handle,
+});
+
+/// The parts of compass [t] on the page.
+CompassParts compassParts(GeometryTool t, double unitsPerCm) {
+  final along = Offset(math.cos(t.pencilAngle), math.sin(t.pencilAngle));
+  final up = Offset(along.dy, -along.dx);
+  final pencil = t.centre + along * (t.radius * unitsPerCm);
+  final half = t.radius / 2;
+  final rise =
+      math.sqrt(math.max(0, compassLeg * compassLeg - half * half)) *
+      unitsPerCm;
+  final hinge = Offset.lerp(t.centre, pencil, 0.5)! + up * rise;
+  return (
+    needle: t.centre,
+    pencil: pencil,
+    hinge: hinge,
+    handle: hinge + up * (compassHandle * unitsPerCm),
+  );
+}
+
+/// How far the compass handle sits above its hinge, in cm.
+const double compassHandle = 1.2;

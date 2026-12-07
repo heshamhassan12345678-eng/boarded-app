@@ -263,13 +263,14 @@ void main() {
     );
   });
 
-  testWidgets('tools that are not built yet say when they come', (
+  testWidgets('the ruler button opens the geometry tools (no "later beta")', (
     tester,
   ) async {
     await pumpApp(tester);
     await tester.tap(find.byKey(const ValueKey('tool-ruler')));
     await tester.pump();
-    expect(find.text('Ruler arrives in a later beta.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('panel-ruler')), findsOneWidget);
+    expect(find.textContaining('later beta'), findsNothing);
   });
 
   testWidgets('autosaves shortly after drawing', (tester) async {

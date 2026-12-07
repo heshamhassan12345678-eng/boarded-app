@@ -18,6 +18,7 @@ class Toolbar extends StatelessWidget {
     required this.tools,
     required this.onTap,
     required this.links,
+    this.openPanel,
   });
 
   final ToolController tools;
@@ -27,6 +28,10 @@ class Toolbar extends StatelessWidget {
 
   /// Where each tool's panel attaches.
   final Map<Tool, LayerLink> links;
+
+  /// The tool whose panel is open: the ruler looks chosen while its panel is
+  /// open, though the pen stays the tool that draws.
+  final Tool? openPanel;
 
   static const double width = 52;
   static const double chosenScale = 1.18;
@@ -110,7 +115,8 @@ class Toolbar extends StatelessWidget {
   }
 
   Widget _artTool(Tool tool, String art, ToolTint? tint) {
-    final chosen = tools.tool == tool;
+    final chosen =
+        tools.tool == tool || (tool == Tool.ruler && openPanel == tool);
     return _anchored(
       tool,
       _ToolButton(

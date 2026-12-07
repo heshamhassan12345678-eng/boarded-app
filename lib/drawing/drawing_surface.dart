@@ -4,6 +4,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../geometry/geometry_painter.dart';
+import '../geometry/geometry_tools.dart';
 import '../theme.dart';
 import '../tools/panels/item_style_panel.dart';
 import '../tools/panels/panel_parts.dart';
@@ -47,6 +49,7 @@ class DrawingSurface extends StatefulWidget {
     this.selection,
     this.edits,
     this.background,
+    this.geometry,
   });
 
   final PageContent content;
@@ -67,6 +70,9 @@ class DrawingSurface extends StatefulWidget {
 
   /// Drawn under everything, with the same zoom and scroll (a PDF's pages).
   final SurfaceBackground? background;
+
+  /// The geometry tools lying on this page (ruler, protractor...), if any.
+  final GeometryTools? geometry;
 
   @override
   State<DrawingSurface> createState() => _DrawingSurfaceState();
@@ -311,6 +317,14 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     if (_editing != null) {
       _finishEditing();
       return;
+    }
+    final geometry = widget.geometry;
+    if (geometry != null) {
+      final closed = closeButtonHit(geometry, _view, e.localPosition);
+      if (closed != null) {
+        geometry.remove(closed);
+        return;
+      }
     }
     switch (e.kind) {
       case PointerDeviceKind.stylus || PointerDeviceKind.invertedStylus:
@@ -881,6 +895,10 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
           RepaintBoundary(
             child: CustomPaint(painter: _LivePainter(_live, _view)),
           ),
+          if (widget.geometry case final geometry?)
+            RepaintBoundary(
+              child: CustomPaint(painter: GeometryPainter(geometry, _view)),
+            ),
         ],
       ),
     ),
