@@ -100,7 +100,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     super.initState();
     widget.content.addListener(_contentChanged);
     widget.viewport.addListener(_snapshot.viewChanged);
-    widget.viewport.addListener(_paper.snapshot.viewChanged);
+    widget.viewport.addListener(_paperViewChanged);
     widget.background?.addListener(_paper.changed);
     widget.tools.addListener(_toolsChanged);
     widget.edits?.addListener(_editRequested);
@@ -129,9 +129,9 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       old.viewport.removeListener(_snapshot.viewChanged);
       widget.viewport.addListener(_snapshot.viewChanged);
       _snapshot.viewChanged();
-      old.viewport.removeListener(_paper.snapshot.viewChanged);
-      widget.viewport.addListener(_paper.snapshot.viewChanged);
-      _paper.snapshot.viewChanged();
+      old.viewport.removeListener(_paperViewChanged);
+      widget.viewport.addListener(_paperViewChanged);
+      _paperViewChanged();
     }
     if (old.background != widget.background) {
       old.background?.removeListener(_paper.changed);
@@ -152,7 +152,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   void dispose() {
     widget.content.removeListener(_contentChanged);
     widget.viewport.removeListener(_snapshot.viewChanged);
-    widget.viewport.removeListener(_paper.snapshot.viewChanged);
+    widget.viewport.removeListener(_paperViewChanged);
     widget.background?.removeListener(_paper.changed);
     widget.tools.removeListener(_toolsChanged);
     widget.edits?.removeListener(_editRequested);
@@ -164,6 +164,15 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     _text.dispose();
     _textFocus.dispose();
     super.dispose();
+  }
+
+  /// Only paper shown as a picture while moving needs to know: its picture is
+  /// drawn sharp again once the page stops. Other paper (light paper, PDF
+  /// pages) is drawn on every frame, so stopping changes nothing.
+  void _paperViewChanged() {
+    if (widget.background?.pictureWhileMoving ?? false) {
+      _paper.snapshot.viewChanged();
+    }
   }
 
   /// Undo, erasing and the like can take selected items away.

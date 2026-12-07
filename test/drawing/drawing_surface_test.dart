@@ -266,6 +266,22 @@ void main() {
       expect(paper.paints - first, 6);
     });
 
+    testWidgets('light paper and PDF pages are not drawn again once the '
+        'page stops', (tester) async {
+      final paper = CountingPaper(picture: false);
+      addTearDown(paper.dispose);
+      final r = await pumpSurface(tester, background: paper);
+      for (var i = 0; i < 6; i++) {
+        r.viewport.panBy(const Offset(7, 3));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final moved = paper.paints;
+      // Nothing changed after the last frame: no more drawing.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(paper.paints, moved, reason: 'no repaint after the page stops');
+    });
+
     test('dots and isometric paper ask for a picture while moving', () {
       for (final style in PaperStyle.values) {
         final page = PageBackgroundNotifier(PageBackground(style: style));
