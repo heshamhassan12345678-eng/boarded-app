@@ -10,6 +10,7 @@ import 'package:boarded/app.dart';
 import 'package:boarded/drawing/items.dart';
 import 'package:boarded/pdf/pdf_library.dart';
 import 'package:boarded/pdf/pdf_notes_store.dart';
+import 'package:boarded/pdf/pdf_pane.dart';
 import 'package:boarded/pdf/pdf_source.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:boarded/storage/board_store.dart';
@@ -78,6 +79,7 @@ Future<void> _show(
       pdfLibrary: pdfLibrary,
       pdfOpener: _realPdf,
       pdfNotes: MemoryPdfNotesStore(),
+      random: math.Random(7),
     ),
   );
   // Let flutter_svg finish loading the pictures (real async work).
@@ -596,6 +598,43 @@ void main() {
     }
   }
 
+  /// Waits (on the real clock, up to 30 s) until the chooser's first-page
+  /// pictures and the open PDF's pages are drawn: a fixed wait was overrun
+  /// when the computer was busy, and the screenshot showed empty tiles.
+  Future<void> waitForPdfPictures(WidgetTester tester) async {
+    await settleIO(tester);
+    bool done() {
+      final tiles = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('pdf-tile-'),
+      );
+      for (final tile in tiles.evaluate()) {
+        final drawn = find.descendant(
+          of: find.byWidget(tile.widget),
+          matching: find.byType(RawImage),
+        );
+        if (drawn.evaluate().isEmpty) return false;
+      }
+      for (final pane in tester.widgetList<PdfPane>(find.byType(PdfPane))) {
+        if (!pane.session.pages.idle) return false;
+      }
+      return true;
+    }
+
+    final clock = Stopwatch()..start();
+    while (!done()) {
+      if (clock.elapsed > const Duration(seconds: 30)) {
+        fail('the PDF pictures were not drawn within 30 s');
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await tester.pump();
+    }
+    await tester.pump();
+  }
+
   Future<void> openActions(WidgetTester tester, String key) async {
     await tester.tap(find.byKey(const ValueKey('actions-handle')));
     await tester.pumpAndSettle();
@@ -615,7 +654,7 @@ void main() {
         pdfLibrary: MemoryPdfLibrary(onDevice: [worksheet, fractions]),
       );
       await openActions(tester, 'action-pdf-mode');
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       await expectLater(
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/pdf-picker.png'),
@@ -637,9 +676,9 @@ void main() {
       await _line(tester, [const Offset(170, 120), const Offset(170, 140)]);
       await _line(tester, _wave(const Offset(120, 260), 420, 20, 40));
       await openActions(tester, 'action-split-left');
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       await tester.tap(find.byKey(const ValueKey('pdf-tile-0')));
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       // On the PDF: highlight question 1 and write an answer.
       await tester.tap(find.byKey(const ValueKey('tool-marker')));
       await tester.pump();
@@ -647,7 +686,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tool-pen')));
       await tester.pump();
       await _line(tester, _wave(const Offset(920, 150), 120, 8, 30, turns: 3));
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       await expectLater(
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/split-screen.png'),
@@ -665,9 +704,9 @@ void main() {
         pdfLibrary: MemoryPdfLibrary(onDevice: [worksheet, fractions]),
       );
       await openActions(tester, 'action-pdf-mode');
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       await tester.enterText(find.byKey(const ValueKey('pdf-search')), 'work');
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       await expectLater(
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/pdf-search.png'),
@@ -685,16 +724,16 @@ void main() {
         pdfLibrary: MemoryPdfLibrary(onDevice: [worksheet]),
       );
       await openActions(tester, 'action-pdf-mode');
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       await tester.tap(find.byKey(const ValueKey('pdf-tile-0')));
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       final thumb = tester.getCenter(
         find.byKey(const ValueKey('pdf-scroll-thumb')),
       );
       final g = await tester.startGesture(thumb);
       await g.moveBy(const Offset(0, 30));
       await g.moveBy(const Offset(0, 260));
-      await settleIO(tester);
+      await waitForPdfPictures(tester);
       await expectLater(
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/pdf-navigation.png'),

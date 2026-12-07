@@ -74,6 +74,14 @@ class PdfPageImages extends ChangeNotifier {
 
   static int _bytes(ui.Image image) => image.width * image.height * 4;
 
+  /// Whether every picture the latest frame asked for is drawn (tests wait for
+  /// this instead of a fixed time, which a busy computer can overrun).
+  @visibleForTesting
+  bool get idle =>
+      !_drawing &&
+      _wanted.values.every((w) => w.frame < _frame) &&
+      (_wantedDetail == null || _wantedDetail!.frame < _frame);
+
   /// A new frame starts: what it asks for replaces what earlier frames asked.
   void beginFrame() => _frame++;
 

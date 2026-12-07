@@ -58,6 +58,7 @@ class BoardScreen extends StatefulWidget {
     this.pdfLibrary,
     this.pdfOpener,
     this.pdfNotes,
+    this.random,
   });
 
   /// Where the board is loaded from and autosaved to.
@@ -82,6 +83,9 @@ class BoardScreen extends StatefulWidget {
   final PdfLibrary? pdfLibrary;
   final PdfOpener? pdfOpener;
   final PdfNotesStore? pdfNotes;
+
+  /// The dice and the name picker; a new random one by default.
+  final math.Random? random;
 
   @override
   State<BoardScreen> createState() => _BoardScreenState();
@@ -478,8 +482,11 @@ class _BoardScreenState extends State<BoardScreen> {
     MoreTool.calculator => const CalculatorWindow(),
     MoreTool.timer => const TimerWindow(),
     MoreTool.stopwatch => const StopwatchWindow(),
-    MoreTool.picker => NamePickerWindow(settings: _settings),
-    MoreTool.dice => const DiceWindow(),
+    MoreTool.picker => NamePickerWindow(
+      settings: _settings,
+      random: widget.random,
+    ),
+    MoreTool.dice => DiceWindow(random: widget.random),
     MoreTool.note || MoreTool.image => const SizedBox.shrink(),
   };
 
