@@ -79,6 +79,12 @@ GeometryHit? hitTest(
   if (closed != null) return RemoveHit(closed);
   final page = view.toPage(screen);
   for (final t in g.tools.reversed) {
+    if (t.kind == GeometryKind.compass) {
+      final parts = compassParts(t, g.unitsPerCm);
+      bool near(Offset p) => (view.toScreen(p) - screen).distance <= 24;
+      if (near(parts.pencil)) return const CompassOpenHit();
+      if (near(parts.handle)) return const CompassTurnHit();
+    }
     if (mayDraw) {
       final edge = _edgeAt(t, g.unitsPerCm, view, page);
       if (edge != null) return DrawHit(t.kind, edge);
@@ -151,6 +157,10 @@ class GeometryGesture {
     if (hit case DrawHit(edge: final ArcEdge arc)) {
       _arcStart = _arcNow = _localAngle(arc, _tool, g.unitsPerCm, _startPage);
     }
+    if (hit is CompassTurnHit) {
+      _pencilStart = _tool.pencilAngle;
+      _handleAngle = _angleAroundNeedle(_startPage);
+    }
   }
 
   /// Drawing along an edge: where the pointer went down and where it is now.
@@ -159,6 +169,36 @@ class GeometryGesture {
   /// Drawing along an arc: the pointer's angle around its centre when it went
   /// down and now, followed continuously (it may pass behind the baseline).
   double _arcStart = 0, _arcNow = 0;
+
+  /// Turning the compass: its pencil's angle when the turn started, and how
+  /// far the handle has gone round since (radians, either way).
+  double _pencilStart = 0, _turned = 0;
+  double _handleAngle = 0;
+
+  double _angleAroundNeedle(Offset page) {
+    final d = page - _tool.centre;
+    return math.atan2(d.dy, d.dx);
+  }
+
+  /// [step] brought into -π..π, so an angle can be followed past ±π.
+  static double _wrap(double step) {
+    while (step > math.pi) {
+      step -= 2 * math.pi;
+    }
+    while (step <= -math.pi) {
+      step += 2 * math.pi;
+    }
+    return step;
+  }
+
+  /// The arc the compass pencil has drawn so far (at most one full turn).
+  List<Offset>? _compassInk() {
+    final t = _tool;
+    final turned = _turned.clamp(-2 * math.pi, 2 * math.pi);
+    final radius = t.radius * g.unitsPerCm;
+    if (turned.abs() * radius * view.scale < 1) return null;
+    return arcAlong(t.centre, radius, _pencilStart, _pencilStart + turned);
+  }
 
   final GeometryTools g;
   final ZoomPan view;
@@ -183,6 +223,8 @@ class GeometryGesture {
   /// A second finger on the same tool's body starts turning it.
   bool addPointer(int pointer, Offset screen) {
     if (hit is! MoveHit || !byTouch || _pointers.length != 1) return false;
+    // The compass turns with its handle, not with two fingers.
+    if (hit.kind == GeometryKind.compass) return false;
     if (g.of(hit.kind) == null) return false;
     if (!_onBody(_tool, g.unitsPerCm, view, view.toPage(screen))) return false;
     _pointers[pointer] = screen;
@@ -222,6 +264,47 @@ class GeometryGesture {
         width: ink.width,
         label: line == null ? null : _label(edge, line),
         labelAt: _nowPage,
+      );
+      return;
+    }
+    if (hit is CompassOpenHit) {
+      final page = view.toPage(screen);
+      final d = page - _tool.centre;
+      final radius = (d.distance / g.unitsPerCm).clamp(
+        compassMinRadius,
+        compassMaxRadius,
+      );
+      g
+        ..update(
+          _tool.copyWith(
+            radius: radius,
+            pencilAngle: d.distance == 0
+                ? _tool.pencilAngle
+                : math.atan2(d.dy, d.dx),
+          ),
+        )
+        ..feedback = (
+          ink: const [],
+          colour: ink.colour,
+          width: 0,
+          label: 'r = ${radius.toStringAsFixed(1)} cm',
+          labelAt: page,
+        );
+      return;
+    }
+    if (hit is CompassTurnHit) {
+      final now = _angleAroundNeedle(view.toPage(screen));
+      _turned += _wrap(now - _handleAngle);
+      _handleAngle = now;
+      g.update(_tool.copyWith(pencilAngle: _pencilStart + _turned));
+      final arc = _compassInk();
+      final turned = _turned.clamp(-2 * math.pi, 2 * math.pi);
+      g.feedback = (
+        ink: arc ?? const [],
+        colour: ink.colour,
+        width: ink.width,
+        label: '${(turned.abs() * 180 / math.pi).round()}°',
+        labelAt: view.toPage(screen),
       );
       return;
     }
@@ -315,8 +398,13 @@ class GeometryGesture {
   Stroke? finish() {
     g.feedback = null;
     if (g.of(hit.kind) == null) return null;
-    if (hit case DrawHit(:final edge)) {
-      final line = _ink(edge);
+    final drawn = switch (hit) {
+      DrawHit(:final edge) => _ink(edge),
+      CompassTurnHit() => _compassInk(),
+      _ => null,
+    };
+    if (hit is DrawHit || hit is CompassTurnHit) {
+      final line = drawn;
       if (line == null) return null;
       return Stroke(
         kind: ink.kind,

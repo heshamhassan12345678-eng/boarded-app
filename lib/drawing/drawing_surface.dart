@@ -426,7 +426,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
           );
         }
         return true;
-      case DrawHit():
+      case DrawHit() || CompassOpenHit() || CompassTurnHit():
         if (!touch) _endPinch();
         _cancelAction();
         final gesture = GeometryGesture(
@@ -443,8 +443,6 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
         // pinches, as when drawing freely.
         if (touch) _touches[e.pointer] = e.localPosition;
         return true;
-      default:
-        return false;
     }
   }
 
