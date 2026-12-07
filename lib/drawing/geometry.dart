@@ -78,16 +78,51 @@ List<int> simplifyIndices(List<Offset> points, double epsilon) {
   ];
 }
 
+/// [simplifyIndices] for a line drawn as a smooth curve through its points
+/// (see `centreLinePieces`): the curve turns at a point over half of each side
+/// next to it, so a corner whose neighbours were dropped is rounded over half
+/// of each long side (a square drawn with a mouse became a blob). Where that
+/// would move the curve more than [epsilon], the points drawn next to the
+/// corner are kept too, so it turns where it did while drawing.
+List<int> simplifyForCurve(List<Offset> points, double epsilon) {
+  final kept = simplifyIndices(points, epsilon);
+  if (kept.length < 3) return kept;
+  final keep = <int>{...kept};
+  for (var j = 1; j < kept.length - 1; j++) {
+    final i = kept[j];
+    final a = points[kept[j - 1]], p = points[i], b = points[kept[j + 1]];
+    // Where the curve passes the corner: halfway along its piece.
+    final q = (a + p * 6 + b) / 8;
+    final off = math.min(
+      distanceToSegment(q, a, p),
+      distanceToSegment(q, p, b),
+    );
+    if (off > epsilon) {
+      keep
+        ..add(i - 1)
+        ..add(i + 1);
+    }
+  }
+  return keep.toList()..sort();
+}
+
 /// Points along the polyline no further than [spacing] apart, with values from
-/// [values] (one per point) interpolated alongside. The original points are kept.
+/// [values] (one per point) interpolated alongside. The original points are kept;
+/// [originals], when given, gets one entry per point returned: true for the
+/// original ones.
 (List<Offset>, List<double>?) densify(
   List<Offset> points,
   List<double>? values,
-  double spacing,
-) {
-  if (points.length < 2) return (points, values);
+  double spacing, {
+  List<bool>? originals,
+}) {
+  if (points.length < 2) {
+    originals?.addAll(List.filled(points.length, true));
+    return (points, values);
+  }
   final outPoints = <Offset>[points.first];
   final outValues = values == null ? null : <double>[values.first];
+  originals?.add(true);
   for (var i = 1; i < points.length; i++) {
     final a = points[i - 1], b = points[i];
     final steps = math.max(1, ((b - a).distance / spacing).ceil());
@@ -95,7 +130,17 @@ List<int> simplifyIndices(List<Offset> points, double epsilon) {
       final t = s / steps;
       outPoints.add(Offset.lerp(a, b, t)!);
       outValues?.add(values![i - 1] + (values[i] - values[i - 1]) * t);
+      originals?.add(s == steps);
     }
   }
   return (outPoints, outValues);
 }
+
+/// Which points of the run [start, end) of a densified line a cut piece keeps
+/// (indices from [start]): its two new ends and the line's own points between
+/// them, so the rest of the line looks as it did. The points densify added are
+/// dropped.
+List<int> keptOfRun(List<bool> originals, int start, int end) => [
+  for (var k = start; k < end; k++)
+    if (k == start || k == end - 1 || originals[k]) k - start,
+];

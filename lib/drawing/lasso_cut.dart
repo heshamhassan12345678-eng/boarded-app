@@ -85,10 +85,12 @@ import 'items.dart';
         ? (all: const [], inside: const [])
         : null;
   }
+  final originals = <bool>[];
   final (points, pressures) = densify(
     s.points,
     s.pressures,
     math.max(0.5, math.min(1.0, s.width / 4)),
+    originals: originals,
   );
   final inside = [for (final p in points) pointInPolygon(p, loop)];
   if (!inside.contains(true)) return null;
@@ -101,8 +103,7 @@ import 'items.dart';
     if (i - start >= 2) {
       final run = points.sublist(start, i);
       final runPressures = pressures?.sublist(start, i);
-      // Drop the extra points densify added along straight parts.
-      final kept = simplifyIndices(run, 0.2);
+      final kept = keptOfRun(originals, start, i);
       final piece = s.withPoints([
         for (final k in kept) run[k],
       ], runPressures == null ? null : [for (final k in kept) runPressures[k]]);

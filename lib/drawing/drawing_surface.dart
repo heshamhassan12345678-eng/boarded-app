@@ -936,7 +936,7 @@ class _StrokeAction extends _Action {
   void end() {
     // Drop points that do not change the line by a third of a screen pixel.
     final points = live.points, pressures = live.pressures;
-    final keep = simplifyIndices(points, 0.3 / s._view.scale);
+    final keep = simplifyForCurve(points, 0.3 / s._view.scale);
     s.widget.content.add(
       Stroke(
         kind: live.kind,

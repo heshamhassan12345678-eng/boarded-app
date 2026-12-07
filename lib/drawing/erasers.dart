@@ -124,10 +124,12 @@ List<Stroke>? _cut(Stroke s, Offset from, Offset to, double radius) {
         ? const []
         : null;
   }
+  final originals = <bool>[];
   final (points, pressures) = densify(
     s.points,
     s.pressures,
     math.min(1.0, radius / 2),
+    originals: originals,
   );
   final erased = [
     for (final p in points) distanceToSegment(p, from, to) <= reach,
@@ -143,8 +145,7 @@ List<Stroke>? _cut(Stroke s, Offset from, Offset to, double radius) {
       if (i - start >= 2) {
         final runPoints = points.sublist(start, i);
         final runPressures = pressures?.sublist(start, i);
-        // Drop the extra points densify added along straight parts.
-        final kept = simplifyIndices(runPoints, 0.2);
+        final kept = keptOfRun(originals, start, i);
         pieces.add(
           s.withPoints(
             [for (final k in kept) runPoints[k]],
