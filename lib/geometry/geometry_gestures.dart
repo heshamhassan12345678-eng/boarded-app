@@ -122,8 +122,15 @@ bool _alongEdge(ToolEdge e, GeometryTool t, double unitsPerCm, Offset page) {
       final s = (ap.dx * ab.dx + ap.dy * ab.dy) / ab.distanceSquared;
       return s >= 0 && s <= 1;
     case ArcEdge():
-      return false;
+      final angle = _localAngle(e, t, unitsPerCm, page);
+      return angle >= e.from && angle <= e.to;
   }
+}
+
+/// The angle of [page] around the centre of arc [e], in the tool's frame.
+double _localAngle(ArcEdge e, GeometryTool t, double unitsPerCm, Offset page) {
+  final p = toLocal(t, page, unitsPerCm) - e.centre;
+  return math.atan2(p.dy, p.dx);
 }
 
 /// One use of a geometry tool by one or two pointers: sliding it, turning it
@@ -141,10 +148,17 @@ class GeometryGesture {
     _pointers[pointer] = screen;
     _order.add(pointer);
     _startPage = _nowPage = view.toPage(screen);
+    if (hit case DrawHit(edge: final ArcEdge arc)) {
+      _arcStart = _arcNow = _localAngle(arc, _tool, g.unitsPerCm, _startPage);
+    }
   }
 
   /// Drawing along an edge: where the pointer went down and where it is now.
   late Offset _startPage, _nowPage;
+
+  /// Drawing along an arc: the pointer's angle around its centre when it went
+  /// down and now, followed continuously (it may pass behind the baseline).
+  double _arcStart = 0, _arcNow = 0;
 
   final GeometryTools g;
   final ZoomPan view;
@@ -190,14 +204,23 @@ class GeometryGesture {
     _pointers[pointer] = screen;
     if (hit case DrawHit(:final edge)) {
       _nowPage = view.toPage(screen);
-      final line = _line(edge);
+      if (edge is ArcEdge) {
+        final raw = _localAngle(edge, _tool, g.unitsPerCm, _nowPage);
+        var step = raw - _arcNow;
+        while (step > math.pi) {
+          step -= 2 * math.pi;
+        }
+        while (step <= -math.pi) {
+          step += 2 * math.pi;
+        }
+        _arcNow += step;
+      }
+      final line = _ink(edge);
       g.feedback = (
-        ink: line == null ? const [] : [line.$1, line.$2],
+        ink: line ?? const [],
         colour: ink.colour,
         width: ink.width,
-        label: line == null
-            ? null
-            : '${((line.$2 - line.$1).distance / g.unitsPerCm).toStringAsFixed(1)} cm',
+        label: line == null ? null : _label(edge, line),
         labelAt: _nowPage,
       );
       return;
@@ -244,19 +267,48 @@ class GeometryGesture {
     return _pointers.isEmpty;
   }
 
-  /// The straight line along [edge] from where the pointer went down to where
-  /// it is now (null while shorter than a screen pixel).
-  (Offset, Offset)? _line(ToolEdge edge) => switch (edge) {
-    StraightEdge() => lineAlong(
-      edge,
-      _tool,
-      g.unitsPerCm,
-      _startPage,
-      _nowPage,
-      ink.width,
-      minLength: 1 / view.scale,
-    ),
-    ArcEdge() => null,
+  /// The ink along [edge] from where the pointer went down to where it is now:
+  /// a straight line, or an arc kept within the scale (null while shorter than
+  /// a screen pixel).
+  List<Offset>? _ink(ToolEdge edge) {
+    switch (edge) {
+      case StraightEdge():
+        final line = lineAlong(
+          edge,
+          _tool,
+          g.unitsPerCm,
+          _startPage,
+          _nowPage,
+          ink.width,
+          minLength: 1 / view.scale,
+        );
+        return line == null ? null : [line.$1, line.$2];
+      case ArcEdge():
+        final (from, to) = _arcAngles(edge);
+        final radius = edge.radius * g.unitsPerCm + ink.width / 2;
+        if ((to - from).abs() * radius * view.scale < 1) return null;
+        final t = _tool;
+        return arcAlong(
+          toPage(t, edge.centre, g.unitsPerCm),
+          radius,
+          from + t.angle,
+          to + t.angle,
+        );
+    }
+  }
+
+  /// The arc's start and end angles (tool frame), kept within the scale.
+  (double, double) _arcAngles(ArcEdge edge) =>
+      (_arcStart.clamp(edge.from, edge.to), _arcNow.clamp(edge.from, edge.to));
+
+  /// "7.4 cm" along a straight edge, "62°" around an arc.
+  String _label(ToolEdge edge, List<Offset> line) => switch (edge) {
+    StraightEdge() =>
+      '${((line.last - line.first).distance / g.unitsPerCm).toStringAsFixed(1)} cm',
+    ArcEdge() => () {
+      final (from, to) = _arcAngles(edge);
+      return '${((to - from).abs() * 180 / math.pi).round()}°';
+    }(),
   };
 
   /// The gesture ended: the line drawn, if any (added by the surface).
@@ -264,13 +316,13 @@ class GeometryGesture {
     g.feedback = null;
     if (g.of(hit.kind) == null) return null;
     if (hit case DrawHit(:final edge)) {
-      final line = _line(edge);
+      final line = _ink(edge);
       if (line == null) return null;
       return Stroke(
         kind: ink.kind,
         color: ink.colour,
         width: ink.width,
-        points: [line.$1, line.$2],
+        points: line,
       );
     }
     return null;

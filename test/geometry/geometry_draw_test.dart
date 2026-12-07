@@ -217,4 +217,64 @@ void main() {
     expect(r.viewport.offset, const Offset(0, -26));
     expect(r.content.items, hasLength(1));
   });
+
+  group('protractor arcs', () {
+    // Protractor at (500, 400): marks are read as on a school protractor, 0°
+    // at the right end of the baseline, counting anticlockwise on screen.
+    Offset mark(double degrees, {double out = 10}) =>
+        const Offset(500, 400) +
+        Offset(math.cos(-degrees * deg), math.sin(-degrees * deg)) *
+            (320 + out);
+
+    GeometryRig protractor() =>
+        GeometryRig()..place(GeometryKind.protractor, const Offset(500, 400));
+
+    testWidgets('the curved edge draws an arc against it', (tester) async {
+      final r = protractor();
+      await r.pump(tester);
+      final g = await tester.startGesture(
+        mark(150),
+        kind: PointerDeviceKind.stylus,
+      );
+      for (final m in const [130.0, 100.0, 75.0, 60.0]) {
+        await g.moveTo(mark(m, out: m % 20));
+      }
+      await tester.pump();
+      expect(r.geometry.feedback?.label, '90°');
+      await g.up();
+      await tester.pump();
+      final s = r.content.items.single as Stroke;
+      expect(s.points, hasLength(91));
+      for (final p in s.points) {
+        expect((p - const Offset(500, 400)).distance, closeTo(321.5, 1e-6));
+      }
+      expectPoint(
+        s.points.first,
+        const Offset(500, 400) +
+            Offset(math.cos(-150 * deg), math.sin(-150 * deg)) * 321.5,
+      );
+      expectPoint(
+        s.points.last,
+        const Offset(500, 400) +
+            Offset(math.cos(-60 * deg), math.sin(-60 * deg)) * 321.5,
+      );
+      expect(r.of(GeometryKind.protractor).centre, const Offset(500, 400));
+    });
+
+    testWidgets('the arc stops at the ends of the scale', (tester) async {
+      final r = protractor();
+      await r.pump(tester);
+      await pen(tester, [mark(30), mark(10), mark(-5), mark(-20)]);
+      final s = r.content.items.single as Stroke;
+      expect(s.points, hasLength(31));
+      expectPoint(s.points.last, const Offset(821.5, 400));
+    });
+
+    testWidgets('going back to the start draws nothing', (tester) async {
+      final r = protractor();
+      await r.pump(tester);
+      await pen(tester, [mark(120), mark(100), mark(120)]);
+      expect(r.content.items, isEmpty);
+    });
+  });
 }
