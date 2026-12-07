@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Picture, PictureRecorder;
 
 import 'package:flutter/foundation.dart' show Listenable;
 import 'package:flutter/painting.dart';
@@ -148,126 +149,145 @@ class GeometryPainter extends CustomPainter {
     for (final t in tools.tools) {
       _close(canvas, closeButtonAt(t, upc, view));
     }
-    final feedback = tools.feedback;
-    if (feedback != null) _feedback(canvas, feedback);
   }
 
   void _marks(Canvas canvas, GeometryKind kind, double px) {
-    final ticks = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = px
-      ..color = _mark;
     final pxPerCm = 1 / px;
-    switch (kind) {
-      case GeometryKind.ruler:
-        _scale(
-          canvas,
-          ticks,
-          px,
-          from: const Offset(-rulerLength / 2, -rulerHalfWidth),
-          along: const Offset(1, 0),
-          inwards: const Offset(0, 1),
-          length: rulerLength,
-        );
-      case GeometryKind.setSquare45 || GeometryKind.setSquare60:
-        final e = edgesOf(kind).cast<StraightEdge>().toList();
-        // The two legs, measured from the right angle (e[0].a == e[2].b).
-        for (final (from, to, edge) in [
-          (e[0].a, e[0].b, e[0]),
-          (e[2].b, e[2].a, e[2]),
-        ]) {
-          final d = to - from;
-          _scale(
-            canvas,
-            ticks,
-            px,
-            from: from,
-            along: d / d.distance,
-            inwards: -edge.outward,
-            length: d.distance.floorToDouble(),
-            skipZero: true,
-          );
-        }
-      case GeometryKind.protractor:
-        canvas
-          ..drawLine(
-            const Offset(-protractorRadius, 0),
-            const Offset(protractorRadius, 0),
-            ticks,
-          )
-          ..drawLine(Offset.zero, const Offset(0, -0.6), ticks)
-          ..drawCircle(Offset.zero, 0.12, ticks);
-        const radians = math.pi / 180;
-        final step = visibleTickStep(protractorRadius * radians * pxPerCm);
-        for (var m = 0; m <= 180; m += step) {
-          final dir = Offset(math.cos(-m * radians), math.sin(-m * radians));
-          final len = m % 10 == 0
-              ? 0.8
-              : m % 5 == 0
-              ? 0.5
-              : 0.3;
-          canvas.drawLine(
-            dir * protractorRadius,
-            dir * (protractorRadius - len),
-            ticks,
-          );
-        }
-        final numberStep = 10 * protractorRadius * radians * pxPerCm >= 18
-            ? 10
-            : 30;
-        for (var m = 0; m <= 180; m += numberStep) {
-          final dir = Offset(math.cos(-m * radians), math.sin(-m * radians));
-          // The 0 and 180 at the ends sit just above the baseline.
-          final lift = m == 0 || m == 180 ? const Offset(0, -0.4) : Offset.zero;
-          _print(canvas, '$m', dir * 6.75 + lift, 0.36);
-          _print(canvas, '${180 - m}', dir * 5.85 + lift, 0.28);
-        }
-      case GeometryKind.compass:
-        break;
-    }
+    final (tickStep, numberStep) = _steps(kind, pxPerCm);
+    canvas
+      ..drawPath(
+        _tickPaths[(kind, tickStep)] ??= _ticks(kind, tickStep),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = px
+          ..color = _mark,
+      )
+      ..drawPicture(
+        _numberPictures[(kind, numberStep)] ??= _numbersOf(kind, numberStep),
+      );
   }
 
-  /// A cm scale [length] cm long from [from] along [along], its marks going
-  /// [inwards], numbered every cm (or every 5 or 10 when crowded).
-  void _scale(
-    Canvas canvas,
-    Paint ticks,
-    double px, {
-    required Offset from,
-    required Offset along,
-    required Offset inwards,
-    required double length,
-    bool skipZero = false,
-  }) {
-    final pxPerCm = 1 / px;
-    final step = visibleTickStep(pxPerCm / 10);
-    final mms = (length * 10).round();
-    for (var mm = 0; mm <= mms; mm += step) {
-      final len = mm % 10 == 0
-          ? 0.6
-          : mm % 5 == 0
-          ? 0.42
-          : 0.25;
-      final at = from + along * (mm / 10);
-      canvas.drawLine(at, at + inwards * len, ticks);
+  /// How often marks and numbers are drawn at [pxPerCm] screen px per cm:
+  /// mm (or degrees) and cm, or every 5th, or every 10th, when crowded.
+  static (int, int) _steps(GeometryKind kind, double pxPerCm) {
+    if (kind == GeometryKind.protractor) {
+      final pxPerDegree = protractorRadius * math.pi / 180 * pxPerCm;
+      return (visibleTickStep(pxPerDegree), pxPerDegree * 10 >= 18 ? 10 : 30);
     }
-    final numberStep = pxPerCm >= 22
+    final numbers = pxPerCm >= 22
         ? 1
         : pxPerCm * 5 >= 22
         ? 5
         : 10;
-    for (var cm = skipZero ? numberStep : 0; cm <= length; cm += numberStep) {
-      _print(
-        canvas,
-        '$cm',
-        from + along * cm.toDouble() + inwards * 0.95,
-        0.38,
+    return (visibleTickStep(pxPerCm / 10), numbers);
+  }
+
+  // The marks and numbers change only with how crowded they are: each set is
+  // made once (one path, one picture) and drawn through the tool's transform.
+  static final Map<(GeometryKind, int), Path> _tickPaths = {};
+  static final Map<(GeometryKind, int), Picture> _numberPictures = {};
+
+  /// The cm scales on [kind]: from where, which way, which way inwards, how
+  /// long (cm), and whether its 0 is left unnumbered (a set square's corner).
+  static List<(Offset, Offset, Offset, double, bool)> _scales(
+    GeometryKind kind,
+  ) => switch (kind) {
+    GeometryKind.ruler => const [
+      (
+        Offset(-rulerLength / 2, -rulerHalfWidth),
+        Offset(1, 0),
+        Offset(0, 1),
+        rulerLength,
+        false,
+      ),
+    ],
+    GeometryKind.setSquare45 || GeometryKind.setSquare60 => () {
+      final e = edgesOf(kind).cast<StraightEdge>().toList();
+      // The two legs, measured from the right angle (e[0].a == e[2].b).
+      return [
+        for (final (from, to, edge) in [
+          (e[0].a, e[0].b, e[0]),
+          (e[2].b, e[2].a, e[2]),
+        ])
+          (
+            from,
+            (to - from) / (to - from).distance,
+            -edge.outward,
+            (to - from).distance.floorToDouble(),
+            true,
+          ),
+      ];
+    }(),
+    _ => const [],
+  };
+
+  static Path _ticks(GeometryKind kind, int step) {
+    final path = Path();
+    void line(Offset a, Offset b) => path
+      ..moveTo(a.dx, a.dy)
+      ..lineTo(b.dx, b.dy);
+    if (kind == GeometryKind.protractor) {
+      line(
+        const Offset(-protractorRadius, 0),
+        const Offset(protractorRadius, 0),
       );
+      line(Offset.zero, const Offset(0, -0.6));
+      path.addOval(Rect.fromCircle(center: Offset.zero, radius: 0.12));
+      const radians = math.pi / 180;
+      for (var m = 0; m <= 180; m += step) {
+        final dir = Offset(math.cos(-m * radians), math.sin(-m * radians));
+        final len = m % 10 == 0
+            ? 0.8
+            : m % 5 == 0
+            ? 0.5
+            : 0.3;
+        line(dir * protractorRadius, dir * (protractorRadius - len));
+      }
+      return path;
     }
+    for (final (from, along, inwards, length, _) in _scales(kind)) {
+      final mms = (length * 10).round();
+      for (var mm = 0; mm <= mms; mm += step) {
+        final len = mm % 10 == 0
+            ? 0.6
+            : mm % 5 == 0
+            ? 0.42
+            : 0.25;
+        final at = from + along * (mm / 10);
+        line(at, at + inwards * len);
+      }
+    }
+    return path;
+  }
+
+  static Picture _numbersOf(GeometryKind kind, int step) {
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    if (kind == GeometryKind.protractor) {
+      const radians = math.pi / 180;
+      for (var m = 0; m <= 180; m += step) {
+        final dir = Offset(math.cos(-m * radians), math.sin(-m * radians));
+        // The 0 and 180 at the ends sit just above the baseline.
+        final lift = m == 0 || m == 180 ? const Offset(0, -0.4) : Offset.zero;
+        _print(canvas, '$m', dir * 6.75 + lift, 0.36);
+        _print(canvas, '${180 - m}', dir * 5.85 + lift, 0.28);
+      }
+    }
+    for (final (from, along, inwards, length, skipZero) in _scales(kind)) {
+      for (var cm = skipZero ? step : 0; cm <= length; cm += step) {
+        _print(
+          canvas,
+          '$cm',
+          from + along * cm.toDouble() + inwards * 0.95,
+          0.38,
+        );
+      }
+    }
+    return recorder.endRecording();
   }
 
   /// [text] centred on [at], [height] cm tall (in the tool's own frame).
-  void _print(Canvas canvas, String text, Offset at, double height) {
+  static void _print(Canvas canvas, String text, Offset at, double height) {
     final tp = _number(text);
     final k = height / _layoutSize;
     canvas
@@ -329,6 +349,26 @@ class GeometryPainter extends CustomPainter {
       );
   }
 
+  @override
+  bool shouldRepaint(GeometryPainter old) =>
+      old.tools != tools || old.view != view;
+}
+
+/// What is shown while a tool is used (the line being drawn along it, a
+/// label), in a layer of its own: it changes on every move, the tools do not.
+class GeometryFeedbackPainter extends CustomPainter {
+  GeometryFeedbackPainter(this.tools, this.view)
+    : super(repaint: Listenable.merge([tools.live, view]));
+
+  final GeometryTools tools;
+  final ZoomPan view;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final feedback = tools.feedback;
+    if (feedback != null) _feedback(canvas, feedback);
+  }
+
   void _feedback(Canvas canvas, GeometryFeedback f) {
     if (f.ink.length >= 2) {
       final path = Path()..addPolygon(f.ink, false);
@@ -372,6 +412,6 @@ class GeometryPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(GeometryPainter old) =>
+  bool shouldRepaint(GeometryFeedbackPainter old) =>
       old.tools != tools || old.view != view;
 }

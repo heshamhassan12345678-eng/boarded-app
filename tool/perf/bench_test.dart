@@ -18,6 +18,9 @@ import 'package:boarded/drawing/item_painter.dart';
 import 'package:boarded/drawing/ink_chunks.dart';
 import 'package:boarded/drawing/ink_snapshot.dart';
 import 'package:boarded/drawing/zoom_pan.dart';
+import 'package:boarded/geometry/geometry_painter.dart';
+import 'package:boarded/geometry/geometry_tool.dart';
+import 'package:boarded/geometry/geometry_tools.dart';
 import 'package:boarded/drawing/items.dart';
 import 'package:boarded/drawing/live_stroke.dart';
 import 'package:boarded/drawing/page_content.dart';
@@ -487,6 +490,86 @@ void main() {
         final bg = PageBackground(style: style, size: PageBackground.minSize);
         final ms = await timeItAsync(() => frame(record(bg, 0.5)), runs: 9);
         report('v0.4.2 ${style.name}, size 16 at 50%: frame +', ms - empty);
+      }
+    });
+  });
+
+  group('geometry tools (v0.5.0)', () {
+    test('geometry: paint all five tools, a frame at 100% and 400%', () async {
+      final tools = GeometryTools(unitsPerCm: GeometryTools.boardUnitsPerCm);
+      for (final (kind, at) in const [
+        (GeometryKind.ruler, ui.Offset(640, 200)),
+        (GeometryKind.protractor, ui.Offset(400, 600)),
+        (GeometryKind.setSquare45, ui.Offset(900, 500)),
+        (GeometryKind.setSquare60, ui.Offset(1000, 300)),
+        (GeometryKind.compass, ui.Offset(250, 500)),
+      ]) {
+        tools.toggle(kind, at);
+      }
+      Future<void> blank() {
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder);
+        return raster(recorder.endRecording());
+      }
+
+      Future<double> median(Future<void> Function() frame) async {
+        for (var i = 0; i < 5; i++) {
+          await blank();
+          await frame();
+        }
+        final diffs = <double>[];
+        final watch = Stopwatch();
+        for (var i = 0; i < 41; i++) {
+          watch
+            ..reset()
+            ..start();
+          await blank();
+          final b = watch.elapsedMicroseconds;
+          watch
+            ..reset()
+            ..start();
+          await frame();
+          diffs.add((watch.elapsedMicroseconds - b) / 1000);
+        }
+        diffs.sort();
+        return diffs[diffs.length ~/ 2];
+      }
+
+      // One tool alone, as when it is moved or turned (only its layer is
+      // drawn again).
+      for (final t in tools.tools) {
+        final alone = GeometryTools(unitsPerCm: GeometryTools.boardUnitsPerCm)
+          ..toggle(t.kind, t.centre);
+        final painter = GeometryPainter(alone, ZoomPan());
+        report(
+          'v0.5.0 geometry: ${t.kind.name} alone, frame at 100% +',
+          await median(() {
+            final recorder = ui.PictureRecorder();
+            painter.paint(ui.Canvas(recorder), const ui.Size(1280, 800));
+            return raster(recorder.endRecording());
+          }),
+        );
+      }
+
+      for (final scale in const [1.0, 4.0]) {
+        final view = ZoomPan()
+          ..setView(
+            scale,
+            const ui.Offset(640, 400) - const ui.Offset(640, 400) * scale,
+          );
+        final painter = GeometryPainter(tools, view);
+        Future<void> frame() {
+          final recorder = ui.PictureRecorder();
+          painter.paint(ui.Canvas(recorder), const ui.Size(1280, 800));
+          return raster(recorder.endRecording());
+        }
+
+        // A blank frame and a frame with the tools, back to back, many times:
+        // the median of the differences (a lone blank frame varies by ms).
+        report(
+          'v0.5.0 geometry: all five tools, frame at ${(scale * 100).round()}% +',
+          await median(frame),
+        );
       }
     });
   });

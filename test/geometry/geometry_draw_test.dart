@@ -68,6 +68,27 @@ void main() {
     expect(r.of(GeometryKind.ruler).centre, const Offset(400, 300));
   });
 
+  testWidgets('drawing along a ruler repaints the line, not the tools', (
+    tester,
+  ) async {
+    final r = ruler();
+    await r.pump(tester);
+    final g = await tester.startGesture(
+      const Offset(300, 226),
+      kind: PointerDeviceKind.stylus,
+    );
+    await tester.pump();
+    final before = r.geometry.paints;
+    for (final x in const [340.0, 380.0, 420.0, 460.0]) {
+      await g.moveTo(Offset(x, 226));
+      await tester.pump();
+    }
+    expect(r.geometry.feedback?.label, '4.0 cm');
+    expect(r.geometry.paints, before, reason: 'the ruler did not change');
+    await g.up();
+    await tester.pump();
+  });
+
   testWidgets('along a turned ruler the line keeps its angle, wobble or not', (
     tester,
   ) async {

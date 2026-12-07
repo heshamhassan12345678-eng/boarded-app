@@ -68,13 +68,20 @@ class GeometryTools extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The line being drawn along a tool and its label: they change on every
+  /// move, so they notify [live], not this, and the tools are not repainted.
   GeometryFeedback? get feedback => _feedback;
 
   set feedback(GeometryFeedback? value) {
     if (value == null && _feedback == null) return;
     _feedback = value;
-    notifyListeners();
+    _live.ping();
   }
+
+  final _Signal _live = _Signal();
+
+  /// Fires when [feedback] changes.
+  Listenable get live => _live;
 
   int _paints = 0;
 
@@ -93,4 +100,8 @@ double pdfUnitsPerCm(List<Size> pageSizesInPoints, double layoutWidth) {
   final width = pageSizesInPoints.isEmpty ? 0.0 : pageSizesInPoints.first.width;
   if (width <= 0) return GeometryTools.boardUnitsPerCm;
   return layoutWidth / (width / pointsPerCm);
+}
+
+class _Signal extends ChangeNotifier {
+  void ping() => notifyListeners();
 }

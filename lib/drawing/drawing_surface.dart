@@ -999,10 +999,16 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
           RepaintBoundary(
             child: CustomPaint(painter: _LivePainter(_live, _view)),
           ),
-          if (widget.geometry case final geometry?)
+          if (widget.geometry case final geometry?) ...[
             RepaintBoundary(
               child: CustomPaint(painter: GeometryPainter(geometry, _view)),
             ),
+            RepaintBoundary(
+              child: CustomPaint(
+                painter: GeometryFeedbackPainter(geometry, _view),
+              ),
+            ),
+          ],
         ],
       ),
     ),
