@@ -79,9 +79,51 @@ GeometryHit? hitTest(
   if (closed != null) return RemoveHit(closed);
   final page = view.toPage(screen);
   for (final t in g.tools.reversed) {
+    if (mayDraw) {
+      final edge = _edgeAt(t, g.unitsPerCm, view, page);
+      if (edge != null) return DrawHit(t.kind, edge);
+    }
     if (_onBody(t, g.unitsPerCm, view, page)) return MoveHit(t.kind);
   }
   return null;
+}
+
+/// How far outside an edge (screen px) a pen still draws along it, and how far
+/// inside it.
+const double drawZoneOutside = 22, drawZoneInside = 8;
+
+/// The drawing edge of [t] that [page] is close to (the closest one), if any.
+ToolEdge? _edgeAt(
+  GeometryTool t,
+  double unitsPerCm,
+  ZoomPan view,
+  Offset page,
+) {
+  ToolEdge? best;
+  var bestGap = double.infinity;
+  for (final e in edgesOf(t.kind)) {
+    final d = edgeDistance(e, t, unitsPerCm, page) * view.scale;
+    if (d < -drawZoneInside || d > drawZoneOutside) continue;
+    if (!_alongEdge(e, t, unitsPerCm, page)) continue;
+    if (d.abs() < bestGap) {
+      bestGap = d.abs();
+      best = e;
+    }
+  }
+  return best;
+}
+
+/// Is [page] beside edge [e], between its ends?
+bool _alongEdge(ToolEdge e, GeometryTool t, double unitsPerCm, Offset page) {
+  switch (e) {
+    case StraightEdge():
+      final a = toPage(t, e.a, unitsPerCm), b = toPage(t, e.b, unitsPerCm);
+      final ab = b - a, ap = page - a;
+      final s = (ap.dx * ab.dx + ap.dy * ab.dy) / ab.distanceSquared;
+      return s >= 0 && s <= 1;
+    case ArcEdge():
+      return false;
+  }
 }
 
 /// One use of a geometry tool by one or two pointers: sliding it, turning it
@@ -98,7 +140,11 @@ class GeometryGesture {
   }) {
     _pointers[pointer] = screen;
     _order.add(pointer);
+    _startPage = _nowPage = view.toPage(screen);
   }
+
+  /// Drawing along an edge: where the pointer went down and where it is now.
+  late Offset _startPage, _nowPage;
 
   final GeometryTools g;
   final ZoomPan view;
@@ -142,6 +188,20 @@ class GeometryGesture {
     final before = _pointers[pointer];
     if (before == null || g.of(hit.kind) == null) return;
     _pointers[pointer] = screen;
+    if (hit case DrawHit(:final edge)) {
+      _nowPage = view.toPage(screen);
+      final line = _line(edge);
+      g.feedback = (
+        ink: line == null ? const [] : [line.$1, line.$2],
+        colour: ink.colour,
+        width: ink.width,
+        label: line == null
+            ? null
+            : '${((line.$2 - line.$1).distance / g.unitsPerCm).toStringAsFixed(1)} cm',
+        labelAt: _nowPage,
+      );
+      return;
+    }
     if (hit is! MoveHit) return;
     if (_pointers.length == 1) {
       final delta = (screen - before) / view.scale;
@@ -184,9 +244,35 @@ class GeometryGesture {
     return _pointers.isEmpty;
   }
 
+  /// The straight line along [edge] from where the pointer went down to where
+  /// it is now (null while shorter than a screen pixel).
+  (Offset, Offset)? _line(ToolEdge edge) => switch (edge) {
+    StraightEdge() => lineAlong(
+      edge,
+      _tool,
+      g.unitsPerCm,
+      _startPage,
+      _nowPage,
+      ink.width,
+      minLength: 1 / view.scale,
+    ),
+    ArcEdge() => null,
+  };
+
   /// The gesture ended: the line drawn, if any (added by the surface).
   Stroke? finish() {
     g.feedback = null;
+    if (g.of(hit.kind) == null) return null;
+    if (hit case DrawHit(:final edge)) {
+      final line = _line(edge);
+      if (line == null) return null;
+      return Stroke(
+        kind: ink.kind,
+        color: ink.colour,
+        width: ink.width,
+        points: [line.$1, line.$2],
+      );
+    }
     return null;
   }
 

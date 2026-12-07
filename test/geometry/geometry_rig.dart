@@ -1,5 +1,6 @@
 import 'package:boarded/drawing/drawing_surface.dart';
 import 'package:boarded/drawing/page_content.dart';
+import 'package:boarded/drawing/selection.dart';
 import 'package:boarded/drawing/zoom_pan.dart';
 import 'package:boarded/geometry/geometry_tool.dart';
 import 'package:boarded/geometry/geometry_tools.dart';
@@ -13,6 +14,7 @@ class GeometryRig {
   final viewport = ZoomPan();
   final tools = ToolController();
   final geometry = GeometryTools(unitsPerCm: GeometryTools.boardUnitsPerCm);
+  final selection = Selection();
 
   /// Puts [kind] on the page at [centre], turned by [angle] (radians).
   GeometryTool place(GeometryKind kind, Offset centre, {double angle = 0}) {
@@ -37,6 +39,7 @@ class GeometryRig {
                 content: content,
                 viewport: viewport,
                 tools: tools,
+                selection: selection,
                 geometry: geometry,
               ),
             ),

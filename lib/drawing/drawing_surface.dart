@@ -327,6 +327,10 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     }
     final touch = _isTouch(e.kind);
     if (touch && _stylusDown != null) return; // a palm while writing
+    if (!touch && e.kind != PointerDeviceKind.mouse) {
+      _stylusSeen = true;
+      _stylusDown = e.pointer;
+    }
     final geometry = widget.geometry;
     if (geometry != null && !geometry.isEmpty && _geometryDown(e, geometry)) {
       return;
@@ -389,14 +393,20 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       return false; // other mouse buttons move the board
     }
     final touch = _isTouch(e.kind);
+    final tool = widget.tools.tool;
+    final mayDraw =
+        (tool == Tool.pen || tool == Tool.marker) &&
+        e.kind != PointerDeviceKind.invertedStylus &&
+        (!touch || !_stylusSeen);
     final hold = _hold;
-    if (hold != null && touch) {
+    final hit = hitTest(geometry, _view, e.localPosition, mayDraw: mayDraw);
+    if (hold != null && touch && hit is! DrawHit) {
       // A second finger: it turns the held tool, or it is ignored (no pinch
       // while a tool is held).
+      if (hit is RemoveHit) geometry.remove(hit.kind);
       hold.addPointer(e.pointer, e.localPosition);
       return true;
     }
-    final hit = hitTest(geometry, _view, e.localPosition, mayDraw: false);
     switch (hit) {
       case null:
         return false;
@@ -415,6 +425,23 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
             byTouch: touch,
           );
         }
+        return true;
+      case DrawHit():
+        if (!touch) _endPinch();
+        _cancelAction();
+        final gesture = GeometryGesture(
+          geometry,
+          _view,
+          hit,
+          e.pointer,
+          e.localPosition,
+          ink: _geometryInk,
+          byTouch: touch,
+        );
+        _begin(e.pointer, _GeometryAction(this, gesture, e.pointer));
+        // A finger drawing along a tool counts as a touch: a second finger
+        // pinches, as when drawing freely.
+        if (touch) _touches[e.pointer] = e.localPosition;
         return true;
       default:
         return false;
@@ -992,6 +1019,27 @@ abstract class _Action {
   void move(Offset screen, double pressure);
   void end();
   void cancel();
+}
+
+/// Drawing along a geometry tool's edge (see [GeometryGesture]).
+class _GeometryAction extends _Action {
+  _GeometryAction(this.s, this.gesture, this.pointer);
+
+  final _DrawingSurfaceState s;
+  final GeometryGesture gesture;
+  final int pointer;
+
+  @override
+  void move(Offset screen, double pressure) => gesture.move(pointer, screen);
+
+  @override
+  void end() {
+    final stroke = gesture.finish();
+    if (stroke != null) s.widget.content.add(stroke);
+  }
+
+  @override
+  void cancel() => gesture.cancel();
 }
 
 class _StrokeAction extends _Action {
