@@ -623,6 +623,9 @@ class _BoardScreenState extends State<BoardScreen> {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    // Full PDF mode before a PDF is chosen: the board is hidden, so undo,
+    // delete and the like would change what nobody sees.
+    if (_mode == _Mode.pdf && _pdf == null) return KeyEventResult.ignored;
     final focus = FocusManager.instance.primaryFocus?.context;
     if (focus != null &&
         (focus.widget is EditableText ||

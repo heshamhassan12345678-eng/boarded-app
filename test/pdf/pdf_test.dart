@@ -13,6 +13,7 @@ import 'package:boarded/pdf/pdf_session.dart';
 import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/storage/settings_store.dart';
 import 'package:boarded/widgets/controls.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -250,6 +251,48 @@ void main() {
         expect(find.byKey(const ValueKey('tool-pen')), findsNothing);
       },
     );
+
+    testWidgets('full PDF mode: keys do not change the hidden board while '
+        'the chooser shows', (tester) async {
+      final rig = await pumpApp(tester);
+      await drawAt(tester, 200, 300);
+      await drawAt(tester, 200, 400);
+      await tester.pump(const Duration(milliseconds: 1200));
+      int boardItems() =>
+          (((rig.store.saved!['pages'] as List).first as Map)['items'] as List)
+              .length;
+      expect(boardItems(), 2);
+
+      Future<void> press(LogicalKeyboardKey key, {bool shift = false}) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(key);
+        if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+      }
+
+      await action(tester, 'action-pdf-mode');
+      await settle(tester);
+      expect(find.byKey(const ValueKey('pdf-picker')), findsOneWidget);
+      await press(LogicalKeyboardKey.keyZ);
+      await press(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pump(const Duration(milliseconds: 1200));
+      await settle(tester);
+
+      await action(tester, 'action-board');
+      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(boardItems(), 2, reason: 'nothing undone behind the chooser');
+      // On the board the keys work as before.
+      await press(LogicalKeyboardKey.keyZ);
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(boardItems(), 1);
+      await press(LogicalKeyboardKey.keyZ, shift: true);
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(boardItems(), 2);
+    });
 
     testWidgets('split screen: the toolbar stays beside the chooser', (
       tester,
