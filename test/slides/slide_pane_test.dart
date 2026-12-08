@@ -100,14 +100,13 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
-  testWidgets('the slide opens fitted and stays put when fitted', (
-    tester,
-  ) async {
+  testWidgets('the slide opens fills the pane and never zooms', (tester) async {
     final r = await rig(tester);
     final v = r.session.viewport;
-    // 16:9 in 800 x 600 with 32 px margins: (800 - 64) / 1000 wide.
-    expect(v.scale, closeTo(0.736, 1e-9));
-    expect(v.offset.dx, closeTo(32, 1e-9));
+    // 16:9 in 800 x 600, edge to edge: 800 / 1000 wide, centred up and down.
+    expect(v.scale, closeTo(0.8, 1e-9));
+    expect(v.offset.dx, closeTo(0, 1e-9));
+    expect(v.offset.dy, closeTo((600 - 562.5 * 0.8) / 2, 1e-9));
     final fitted = v.offset;
     // Two fingers move and pinch out: nothing moves, nothing gets smaller.
     final a = await tester.startGesture(const ui.Offset(300, 300), pointer: 1);
@@ -117,7 +116,17 @@ void main() {
     await a.up();
     await b.up();
     await tester.pump();
-    expect(v.scale, closeTo(0.736, 1e-9));
+    expect(v.scale, closeTo(0.8, 1e-9));
+    expect(v.offset, fitted);
+    // Fingers spread apart: no zooming in either.
+    final c = await tester.startGesture(const ui.Offset(380, 300), pointer: 3);
+    final d = await tester.startGesture(const ui.Offset(420, 300), pointer: 4);
+    await c.moveTo(const ui.Offset(200, 300));
+    await d.moveTo(const ui.Offset(600, 300));
+    await c.up();
+    await d.up();
+    await tester.pump();
+    expect(v.scale, closeTo(0.8, 1e-9));
     expect(v.offset, fitted);
     // Left alone, nothing is drawn again.
     await tester.pumpAndSettle();

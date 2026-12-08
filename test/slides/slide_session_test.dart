@@ -131,14 +131,14 @@ void main() {
       ('16:9', ui.Size(960, 540)),
       ('A4 portrait', ui.Size(595, 842)),
     ]) {
-      test('$name: fitted and centred, zoom from fit to 4 x', () {
+      test('$name: fills the pane, centred, no zoom', () {
         final limits = SlideViewLimits(points);
         final v = ZoomPan(limits: limits)..resize(pane);
         v.setView(0, ui.Offset.zero); // fit
         final slide = limits.slideRect;
         final fit = [
-          (pane.width - 64) / slide.width,
-          (pane.height - 64) / slide.height,
+          pane.width / slide.width,
+          pane.height / slide.height,
         ].reduce((a, b) => a < b ? a : b);
         expect(v.scale, closeTo(fit, 1e-9));
         expect(v.offset.dx, closeTo((800 - slide.width * fit) / 2, 1e-9));
@@ -147,13 +147,10 @@ void main() {
         v.panBy(const ui.Offset(40, -30));
         expect(v.offset, fitted, reason: 'a fitted slide does not move');
         v.zoomAt(const ui.Offset(400, 300), 0.5);
-        expect(v.scale, closeTo(fit, 1e-9));
+        expect(v.scale, closeTo(fit, 1e-9), reason: 'no zooming out');
         v.zoomAt(const ui.Offset(400, 300), 100);
-        expect(v.scale, closeTo(4 * fit, 1e-9));
-        // Zoomed in, the slide covers the pane: no grey at the edges.
-        v.panBy(const ui.Offset(5000, 5000));
-        expect(v.offset.dx, closeTo(0, 1e-9));
-        expect(v.offset.dy, closeTo(0, 1e-9));
+        expect(v.scale, closeTo(fit, 1e-9), reason: 'no zooming in');
+        expect(v.offset, fitted);
       });
     }
   });

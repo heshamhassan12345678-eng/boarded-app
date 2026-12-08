@@ -959,18 +959,26 @@ class _BoardScreenState extends State<BoardScreen> {
             bottom: 12,
             child: Row(
               children: [
-                ListenableBuilder(
-                  listenable: view,
-                  builder: (context, _) => ZoomPill(
-                    zoom: view.scale,
-                    onReset: () => switch (_onPdf ? _pdf : null) {
-                      final SlideSession s => s.fit(),
-                      final PdfSession s => PdfPane.fitWidth(s, _pdfRect.width),
-                      _ => view.resetZoom(_boardRect.size.center(Offset.zero)),
-                    },
+                // Slides always fill their part of the screen: no zoom.
+                if (!(_onPdf && _pdf is SlideSession)) ...[
+                  ListenableBuilder(
+                    listenable: view,
+                    builder: (context, _) => ZoomPill(
+                      zoom: view.scale,
+                      onReset: () => switch (_onPdf ? _pdf : null) {
+                        final SlideSession s => s.fit(),
+                        final PdfSession s => PdfPane.fitWidth(
+                          s,
+                          _pdfRect.width,
+                        ),
+                        _ => view.resetZoom(
+                          _boardRect.size.center(Offset.zero),
+                        ),
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
+                  const SizedBox(width: 10),
+                ],
                 ListenableBuilder(
                   listenable: content,
                   builder: (context, _) => UndoRedoPill(

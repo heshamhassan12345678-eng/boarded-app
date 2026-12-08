@@ -10,6 +10,7 @@ import 'package:boarded/slides/slide_deck.dart';
 import 'package:boarded/slides/slide_pane.dart';
 import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/storage/settings_store.dart';
+import 'package:boarded/widgets/controls.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -152,6 +153,7 @@ void main() {
     await untilSlides(tester);
     expect(find.byType(SlidePane), findsOneWidget);
     expect(find.text('Slide 1 / 3'), findsOneWidget);
+    expect(find.byType(ZoomPill), findsNothing, reason: 'slides do not zoom');
     for (final (k, want) in [
       (LogicalKeyboardKey.pageDown, 1),
       (LogicalKeyboardKey.arrowRight, 2),

@@ -203,9 +203,8 @@ class SlideSession extends ChangeNotifier implements OpenDocument {
   }
 }
 
-/// How a slide may be shown: fitted in its pane with a margin and centred
-/// (that is as far out as it zooms), zoomed in up to four times that, and
-/// when bigger than the pane it always covers it (no grey beside it).
+/// How a slide is shown: as big as its pane allows, edge to edge, centred,
+/// and never zoomed in or out.
 class SlideViewLimits extends ViewLimits {
   /// For slides of [points] (their size in points): the slide lies in page
   /// units 1000 wide, like a PDF page.
@@ -219,24 +218,18 @@ class SlideViewLimits extends ViewLimits {
 
   final Rect slideRect;
 
-  static double _margin(Size pane) => pane.width < 600 ? 12 : 32;
+  /// The slide as big as its part of the screen allows, edge to edge.
+  double _fit(Size pane) => math.max(
+    0.01,
+    math.min(pane.width / slideRect.width, pane.height / slideRect.height),
+  );
 
-  double _fit(Size pane) {
-    final m = _margin(pane);
-    return math.max(
-      0.01,
-      math.min(
-        (pane.width - 2 * m) / slideRect.width,
-        (pane.height - 2 * m) / slideRect.height,
-      ),
-    );
-  }
-
+  // No zooming: the slide always fills its part of the screen.
   @override
   double minScale(Size pane) => _fit(pane);
 
   @override
-  double maxScale(Size pane) => 4 * _fit(pane);
+  double maxScale(Size pane) => _fit(pane);
 
   @override
   Offset fix(double scale, Offset offset, Size pane) {
