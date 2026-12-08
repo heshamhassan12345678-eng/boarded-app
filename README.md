@@ -95,7 +95,7 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
 
 ## Download
 
-Pick your device; each link downloads the newest version.
+Pick your device; each link downloads the newest version apple versions are not recommended so use the upcoming web version.
 
 | Device | Download | Install |
 |---|---|---|
