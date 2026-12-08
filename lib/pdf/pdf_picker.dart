@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import '../widgets/controls.dart';
+import '../document/document_source.dart';
 import 'pdf_library.dart';
 import 'search.dart';
 import 'thumbnails.dart';
@@ -106,7 +107,7 @@ class _PdfPickerState extends State<PdfPicker> {
                 children: [
                   const Expanded(
                     child: Text(
-                      'Choose a PDF',
+                      'Choose a PDF or PowerPoint',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -122,7 +123,7 @@ class _PdfPickerState extends State<PdfPicker> {
                       size: 20,
                       color: Colors.white,
                     ),
-                    label: const Text('Open a PDF...'),
+                    label: const Text('Open a file...'),
                   ),
                   if (widget.onClose != null) ...[
                     const SizedBox(width: 8),
@@ -180,7 +181,9 @@ class _PdfPickerState extends State<PdfPicker> {
                 Card(
                   margin: const EdgeInsets.only(top: 12),
                   child: ListTile(
-                    title: const Text('Show every PDF on this device'),
+                    title: const Text(
+                      'Show every PDF and PowerPoint on this device',
+                    ),
                     subtitle: const Text(
                       'Android asks once: allow Boarded to see all files.',
                     ),
@@ -199,7 +202,8 @@ class _PdfPickerState extends State<PdfPicker> {
                     ? Center(
                         child: Text(
                           query.isEmpty
-                              ? 'No PDFs found yet. Use "Open a PDF..." to choose one.'
+                              ? 'Nothing found yet. Use "Open a file..." to choose a PDF or '
+                                    'PowerPoint.'
                               : 'No files match "$query"',
                           style: const TextStyle(color: Color(0xFF5F6368)),
                         ),
@@ -279,11 +283,31 @@ class _Tile extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                // Keyed by file: after a search, a tile shows its own picture.
-                child: _Thumbnail(
-                  key: ValueKey(entry.path),
-                  path: entry.path,
-                  queue: thumbnails,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Keyed by file: after a search, a tile shows its own
+                    // picture. An old .ppt has none to show.
+                    if (entry.kind == DocumentKind.oldPowerPoint)
+                      const Center(
+                        child: SymbolIcon(
+                          'pdf',
+                          size: 36,
+                          color: BoardedColors.onPanelMuted,
+                        ),
+                      )
+                    else
+                      _Thumbnail(
+                        key: ValueKey(entry.path),
+                        path: entry.path,
+                        queue: thumbnails,
+                      ),
+                    Positioned(
+                      left: 6,
+                      top: 6,
+                      child: _Badge(entry.kind == DocumentKind.pdf),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -296,6 +320,32 @@ class _Tile extends StatelessWidget {
             style: const TextStyle(fontSize: 13, color: Color(0xFF202124)),
           ),
         ],
+      ),
+    ),
+  );
+}
+
+/// PDF or PPT, on a tile's corner.
+class _Badge extends StatelessWidget {
+  const _Badge(this.pdf);
+
+  final bool pdf;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: pdf ? const Color(0xFFD93025) : const Color(0xFFC55A11),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      child: Text(
+        pdf ? 'PDF' : 'PPT',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     ),
   );
@@ -346,8 +396,12 @@ class _ThumbnailState extends State<_Thumbnail> {
   Widget build(BuildContext context) => _image != null
       ? RawImage(
           image: _image,
-          fit: BoxFit.cover,
-          alignment: Alignment.topCenter,
+          // A page fills the tile from its top; a wide slide shows whole,
+          // across the tile's middle.
+          fit: _image!.width > _image!.height ? BoxFit.fitWidth : BoxFit.cover,
+          alignment: _image!.width > _image!.height
+              ? Alignment.center
+              : Alignment.topCenter,
         )
       : Center(
           child: SymbolIcon(

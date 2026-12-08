@@ -152,10 +152,10 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester);
-    expect(find.text('PDF mode'), findsNothing);
+    expect(find.text('PDF & PowerPoint'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('actions-handle')));
     await tester.pumpAndSettle();
-    expect(find.text('PDF mode'), findsOneWidget);
+    expect(find.text('PDF & PowerPoint'), findsOneWidget);
   });
 
   testWidgets('PDF mode closes the menu and shows the PDF picker', (
@@ -166,9 +166,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('action-pdf-mode')));
     await tester.pumpAndSettle();
-    expect(find.text('PDF mode'), findsNothing, reason: 'menu closed');
+    expect(find.text('PDF & PowerPoint'), findsNothing, reason: 'menu closed');
     expect(find.byKey(const ValueKey('pdf-picker')), findsOneWidget);
-    expect(find.text('Choose a PDF'), findsOneWidget);
+    expect(find.text('Choose a PDF or PowerPoint'), findsOneWidget);
   });
 
   testWidgets('fits a phone in landscape without overflow', (tester) async {

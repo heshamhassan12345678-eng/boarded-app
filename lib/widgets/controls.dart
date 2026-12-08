@@ -144,18 +144,17 @@ class UndoRedoPill extends StatelessWidget {
   );
 }
 
-/// Asks before everything on the page (or every note on the PDF, when [pdf])
-/// is deleted. True when the answer is yes.
-Future<bool> confirmClearAll(BuildContext context, {bool pdf = false}) async {
+/// Asks [question] before everything on a page (or every note on a PDF or
+/// slide) is deleted. True when the answer is yes.
+Future<bool> confirmClearAll(
+  BuildContext context, {
+  String question = 'Delete everything on this page?',
+}) async {
   final yes = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       key: const ValueKey('clear-all-dialog'),
-      title: Text(
-        pdf
-            ? 'Delete all notes on this PDF?'
-            : 'Delete everything on this page?',
-      ),
+      title: Text(question),
       content: const Text('Undo brings it back.'),
       actions: [
         TextButton(

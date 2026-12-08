@@ -6,14 +6,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../document/document_source.dart';
 import '../storage/settings_store.dart';
 
-/// A PDF the picker can show.
+/// A PDF or PowerPoint the picker can show.
 @immutable
 class PdfEntry {
   const PdfEntry(this.path);
 
   final String path;
+
+  /// PDF, slides, or an old PowerPoint (by the file's extension).
+  DocumentKind? get kind => documentKindOf(path);
 
   String get name {
     final slash = path.replaceAll('\\', '/').lastIndexOf('/');
@@ -112,10 +116,23 @@ class DevicePdfLibrary implements PdfLibrary {
     final file = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(
-          label: 'PDF',
-          extensions: ['pdf'],
-          mimeTypes: ['application/pdf'],
-          uniformTypeIdentifiers: ['com.adobe.pdf'],
+          label: 'PDF and PowerPoint',
+          extensions: documentExtensions,
+          mimeTypes: [
+            'application/pdf',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
+            'application/vnd.openxmlformats-officedocument.presentationml.template',
+            'application/vnd.ms-powerpoint.presentation.macroEnabled.12',
+            'application/vnd.ms-powerpoint',
+          ],
+          uniformTypeIdentifiers: [
+            'com.adobe.pdf',
+            'org.openxmlformats.presentationml.presentation',
+            'org.openxmlformats.presentationml.slideshow',
+            'org.openxmlformats.presentationml.template',
+            'com.microsoft.powerpoint.ppt',
+          ],
         ),
       ],
     );
@@ -127,10 +144,11 @@ class DevicePdfLibrary implements PdfLibrary {
     var target = File('${folder.path}/${file.name}');
     final bytes = await file.readAsBytes();
     var n = 1;
+    final dot = file.name.lastIndexOf('.');
+    final base = dot > 0 ? file.name.substring(0, dot) : file.name;
+    final ending = dot > 0 ? file.name.substring(dot) : '';
     while (target.existsSync() && target.lengthSync() != bytes.length) {
-      final dot = file.name.lastIndexOf('.');
-      final base = dot > 0 ? file.name.substring(0, dot) : file.name;
-      target = File('${folder.path}/$base (${n++}).pdf');
+      target = File('${folder.path}/$base (${n++})$ending');
     }
     if (!target.existsSync()) await target.writeAsBytes(bytes, flush: true);
     return target.path;
@@ -152,7 +170,8 @@ class DevicePdfLibrary implements PdfLibrary {
   }
 }
 
-/// Every .pdf under [roots] (not in hidden folders or Android's app data),
+/// Every PDF and PowerPoint under [roots] (not in hidden folders or Android's
+/// app data),
 /// newest first, at most [limit]. Runs in a background isolate.
 List<String> findPdfs(List<String> roots, {int depth = 6, int limit = 400}) {
   final found = <String, DateTime>{};
@@ -171,7 +190,7 @@ List<String> findPdfs(List<String> roots, {int depth = 6, int limit = 400}) {
       if (e is Directory) {
         if (level == 0 && name == 'Android') continue;
         walk(e, level + 1);
-      } else if (e is File && name.toLowerCase().endsWith('.pdf')) {
+      } else if (e is File && documentKindOf(name) != null) {
         try {
           found[e.path] = e.lastModifiedSync();
         } catch (_) {}

@@ -24,6 +24,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:boarded/document/document_source.dart';
+import 'package:boarded/slides/slide_deck.dart';
+import 'package:boarded/slides/slide_pane.dart';
 
 final bool _enabled = Platform.environment.containsKey('SCREENSHOT');
 
@@ -62,6 +64,7 @@ Future<void> _loadRoboto() async {
 }
 
 Future<DocumentSource> _realPdf(String path) async {
+  if (documentKindOf(path) == DocumentKind.slides) return SlideDeck.open(path);
   await pdfrxInitialize();
   return pdfSourceOf(await PdfDocument.openFile(path));
 }
@@ -721,6 +724,9 @@ void main() {
       for (final pane in tester.widgetList<PdfPane>(find.byType(PdfPane))) {
         if (!pane.session.pages.idle) return false;
       }
+      for (final pane in tester.widgetList<SlidePane>(find.byType(SlidePane))) {
+        if (!pane.session.pages.idle) return false;
+      }
       return true;
     }
 
@@ -793,6 +799,69 @@ void main() {
         find.byType(BoardedApp),
         matchesGoldenFile('../docs/screenshots/split-screen.png'),
       );
+    }),
+    skip: !_enabled,
+  );
+
+  /// The test decks under the names a teacher would give them.
+  String deck(String from, String name) =>
+      File('test/slides/data/$from.pptx')
+          .copySync('${Directory.systemTemp.createTempSync('deck').path}/$name')
+          .path;
+
+  testWidgets(
+    'PowerPoint: the chooser lists PDFs and slides together',
+    (tester) => _withShadows(() async {
+      await _show(
+        tester,
+        const Size(1280, 800),
+        pdfLibrary: MemoryPdfLibrary(
+          onDevice: [
+            deck('text', 'Adding fractions.pptx'),
+            worksheet,
+            deck('tables', 'Fractions table.pptx'),
+            fractions,
+          ],
+        ),
+      );
+      await openActions(tester, 'action-pdf-mode');
+      await waitForPdfPictures(tester);
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/slides-picker.png'),
+      );
+    }),
+    skip: !_enabled,
+  );
+
+  testWidgets(
+    'PowerPoint: a slide with notes written on it',
+    (tester) => _withShadows(() async {
+      await _show(
+        tester,
+        const Size(1280, 800),
+        pdfLibrary: MemoryPdfLibrary(
+          onDevice: [deck('text', 'Adding fractions.pptx')],
+        ),
+      );
+      await openActions(tester, 'action-pdf-mode');
+      await waitForPdfPictures(tester);
+      await tester.tap(find.byKey(const ValueKey('pdf-tile-0')));
+      await waitForPdfPictures(tester);
+      await tester.tap(find.byKey(const ValueKey('pdf-page-next')));
+      await waitForPdfPictures(tester);
+      await tester.tap(find.byKey(const ValueKey('tool-marker')));
+      await tester.pump();
+      await _line(tester, [const Offset(300, 268), const Offset(560, 268)]);
+      await tester.tap(find.byKey(const ValueKey('tool-pen')));
+      await tester.pump();
+      await _line(tester, _wave(const Offset(640, 255), 160, 8, 30, turns: 3));
+      await waitForPdfPictures(tester);
+      await expectLater(
+        find.byType(BoardedApp),
+        matchesGoldenFile('../docs/screenshots/slides.png'),
+      );
+      await tester.pump(const Duration(seconds: 2)); // notes saved
     }),
     skip: !_enabled,
   );

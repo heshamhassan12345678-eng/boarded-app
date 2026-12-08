@@ -1,0 +1,208 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:boarded/app.dart';
+import 'package:boarded/document/document_source.dart';
+import 'package:boarded/geometry/geometry_tools.dart';
+import 'package:boarded/pdf/pdf_library.dart';
+import 'package:boarded/pdf/pdf_notes_store.dart';
+import 'package:boarded/slides/slide_deck.dart';
+import 'package:boarded/slides/slide_pane.dart';
+import 'package:boarded/storage/board_store.dart';
+import 'package:boarded/storage/settings_store.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../pdf/fake_pdf.dart';
+
+late Directory temp;
+late String worksheet, lesson, old;
+
+class Rig {
+  final store = MemoryBoardStore();
+  final notes = MemoryPdfNotesStore();
+  late final library = MemoryPdfLibrary(onDevice: [worksheet, lesson, old]);
+}
+
+/// Lets real file work (fingerprints, reading slides) finish between frames.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
+    await tester.pump();
+  }
+}
+
+Future<Rig> pumpApp(WidgetTester tester) async {
+  tester.view.physicalSize = const ui.Size(1280, 800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  final rig = Rig();
+  await tester.pumpWidget(
+    BoardedApp(
+      store: rig.store,
+      settings: MemorySettingsStore(),
+      pdfLibrary: rig.library,
+      pdfNotes: rig.notes,
+      // PowerPoints are read for real; PDFs are fakes.
+      pdfOpener: (path) async => switch (documentKindOf(path)) {
+        DocumentKind.slides => SlideDeck.open(path),
+        DocumentKind.oldPowerPoint => throw const OldPowerPointException(),
+        _ => FakePdf(),
+      },
+    ),
+  );
+  await tester.pump();
+  return rig;
+}
+
+Future<void> action(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(const ValueKey('actions-handle')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
+}
+
+Future<void> key(WidgetTester tester, LogicalKeyboardKey k) async {
+  await tester.sendKeyEvent(k);
+  await tester.pump();
+}
+
+SlidePaneState pane(WidgetTester tester) =>
+    tester.state<SlidePaneState>(find.byType(SlidePane));
+
+int slide(WidgetTester tester) => pane(tester).widget.session.current;
+
+/// The tile whose name is [name].
+Finder tile(String name) => find.ancestor(
+  of: find.text(name),
+  matching: find.byWidgetPredicate(
+    (w) =>
+        w.key is ValueKey &&
+        '${(w.key! as ValueKey).value}'.startsWith('pdf-tile-'),
+  ),
+);
+
+void main() {
+  setUpAll(() {
+    temp = Directory.systemTemp.createTempSync('boarded-slides-test');
+    worksheet = (File(
+      '${temp.path}/Worksheet.pdf',
+    )..writeAsStringSync('%PDF-1.4 worksheet')).path;
+    lesson = File('test/slides/data/text.pptx')
+        .copySync('${temp.path}/lesson.pptx')
+        .path;
+    old = (File(
+      '${temp.path}/Old talk.ppt',
+    )..writeAsBytesSync([0xD0, 0xCF])).path;
+  });
+  tearDownAll(() => temp.deleteSync(recursive: true));
+
+  testWidgets('the chooser lists PDFs and PowerPoints, with badges', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await action(tester, 'action-pdf-mode');
+    await settle(tester);
+    expect(find.text('Choose a PDF or PowerPoint'), findsOneWidget);
+    expect(
+      find.descendant(of: tile('Worksheet.pdf'), matching: find.text('PDF')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: tile('lesson.pptx'), matching: find.text('PPT')),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byKey(const ValueKey('pdf-search')), 'less');
+    await tester.pumpAndSettle();
+    expect(find.text('lesson.pptx'), findsOneWidget);
+    expect(find.text('Worksheet.pdf'), findsNothing);
+  });
+
+  testWidgets('a PowerPoint opens on slide 1; keys and clickers turn it', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await action(tester, 'action-pdf-mode');
+    await settle(tester);
+    await tester.tap(find.text('lesson.pptx'));
+    await settle(tester);
+    expect(find.byType(SlidePane), findsOneWidget);
+    expect(find.text('Slide 1 / 3'), findsOneWidget);
+    for (final (k, want) in [
+      (LogicalKeyboardKey.pageDown, 1),
+      (LogicalKeyboardKey.arrowRight, 2),
+      (LogicalKeyboardKey.arrowRight, 2), // the last slide
+      (LogicalKeyboardKey.arrowLeft, 1),
+      (LogicalKeyboardKey.pageUp, 0),
+      (LogicalKeyboardKey.space, 1),
+      (LogicalKeyboardKey.arrowUp, 0),
+      (LogicalKeyboardKey.arrowDown, 1),
+    ]) {
+      await key(tester, k);
+      expect(slide(tester), want, reason: '$k');
+    }
+    await tester.pump(const Duration(seconds: 2)); // notes saved
+  });
+
+  testWidgets('an old .ppt says what to do and stays in the chooser', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await action(tester, 'action-pdf-mode');
+    await settle(tester);
+    await tester.tap(find.text('Old talk.ppt'));
+    await settle(tester);
+    expect(
+      find.text(
+        'This is an old PowerPoint file (.ppt). Open it in PowerPoint and save '
+        'it as .pptx.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(SlidePane), findsNothing);
+    expect(find.text('Choose a PDF or PowerPoint'), findsOneWidget);
+  });
+
+  testWidgets('split screen with slides: the board still draws; undo goes to '
+      'the side touched last; a ruler measures the printed slide', (
+    tester,
+  ) async {
+    final rig = await pumpApp(tester);
+    await action(tester, 'action-split-left');
+    await settle(tester);
+    await tester.tap(find.text('lesson.pptx'));
+    await settle(tester);
+    final slides = find.byType(SlidePane);
+    expect(tester.getRect(slides).left, greaterThan(600));
+
+    Future<void> drawAt(double x, double y) async {
+      final g = await tester.startGesture(ui.Offset(x, y));
+      await g.moveTo(ui.Offset(x + 60, y));
+      await g.moveTo(ui.Offset(x + 120, y + 5));
+      await g.up();
+      await tester.pump();
+    }
+
+    await drawAt(200, 300); // board
+    await drawAt(900, 300); // slide
+    final session = pane(tester).widget.session;
+    expect(session.content.items, hasLength(1));
+    await tester.tap(find.byKey(const ValueKey('undo')));
+    await tester.pump();
+    expect(session.content.items, isEmpty, reason: 'undo went to the slide');
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      ((rig.store.saved!['pages'] as List).first as Map)['items'] as List,
+      hasLength(1),
+      reason: 'the board kept its line',
+    );
+
+    // 13.33 inch slides (16:9): a printed cm is 1000 / 33.867 page units.
+    final geometry = pane(tester).widget.geometry!;
+    expect(geometry.unitsPerCm, closeTo(1000 / (960 / (72 / 2.54)), 1e-9));
+    expect(geometry, isA<GeometryTools>());
+  });
+}
