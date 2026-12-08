@@ -127,6 +127,9 @@ class SlideSession extends ChangeNotifier implements OpenDocument {
     return path.substring(slash + 1);
   }
 
+  /// Where the slide lies, in page units (1000 wide).
+  Rect get slideRect => (viewport.limits! as SlideViewLimits).slideRect;
+
   /// The slide in front, from 0.
   int get current => _current;
   int get count => _slides.length;

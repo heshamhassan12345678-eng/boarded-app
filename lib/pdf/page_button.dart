@@ -35,7 +35,11 @@ class PdfPageButton extends StatelessWidget {
     required this.page,
     required this.count,
     required this.onGoTo,
+    this.noun = 'Page',
   });
+
+  /// What the pages are called: "Page", or "Slide" for a PowerPoint.
+  final String noun;
 
   /// The page shown, from 1.
   final int page;
@@ -52,12 +56,12 @@ class PdfPageButton extends StatelessWidget {
         PillButton(
           key: const ValueKey('pdf-page-prev'),
           icon: 'page_previous',
-          tooltip: 'Previous page',
+          tooltip: 'Previous ${noun.toLowerCase()}',
           onPressed: page > 1 ? () => onGoTo(page - 1) : null,
         ),
         Semantics(
           button: true,
-          label: 'Page $page of $count. Go to page',
+          label: '$noun $page of $count. Go to ${noun.toLowerCase()}',
           excludeSemantics: true,
           child: InkWell(
             key: const ValueKey('pdf-page'),
@@ -66,7 +70,7 @@ class PdfPageButton extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
               child: Text(
-                'Page $page / $count',
+                '$noun $page / $count',
                 style: const TextStyle(
                   color: BoardedColors.onPanel,
                   fontSize: 14,
@@ -79,7 +83,7 @@ class PdfPageButton extends StatelessWidget {
         PillButton(
           key: const ValueKey('pdf-page-next'),
           icon: 'page_next',
-          tooltip: 'Next page',
+          tooltip: 'Next ${noun.toLowerCase()}',
           onPressed: page < count ? () => onGoTo(page + 1) : null,
         ),
       ],
@@ -89,14 +93,16 @@ class PdfPageButton extends StatelessWidget {
   Future<void> _ask(BuildContext context) async {
     final chosen = await showDialog<int>(
       context: context,
-      builder: (_) => _GoToPage(count: count),
+      builder: (_) => _GoToPage(count: count, noun: noun.toLowerCase()),
     );
     if (chosen != null) onGoTo(chosen);
   }
 }
 
 class _GoToPage extends StatefulWidget {
-  const _GoToPage({required this.count});
+  const _GoToPage({required this.count, required this.noun});
+
+  final String noun;
 
   final int count;
 
@@ -117,7 +123,9 @@ class _GoToPageState extends State<_GoToPage> {
   void _go() {
     final page = parsePageNumber(_text.text, widget.count);
     if (page == null) {
-      setState(() => _problem = 'Type a page from 1 to ${widget.count}');
+      setState(
+        () => _problem = 'Type a ${widget.noun} from 1 to ${widget.count}',
+      );
     } else {
       Navigator.of(context).pop(page);
     }
@@ -135,9 +143,9 @@ class _GoToPageState extends State<_GoToPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Go to page',
-              style: TextStyle(
+            Text(
+              'Go to ${widget.noun}',
+              style: const TextStyle(
                 color: BoardedColors.onPanel,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
