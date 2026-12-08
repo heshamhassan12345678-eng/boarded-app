@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size), the 0.4.3 fixes, the geometry tools (0.5.0), your 0.5.1 requests, PowerPoint inside Boarded (I3, 0.6.0) and the 0.6.1 fixes are done.** 3D shapes (0.6.2) are next, at your request (2026-12-07); M7 waits for the changes you want to make to it. Answers to the open questions are in section 5.
+Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size), the 0.4.3 fixes, the geometry tools (0.5.0), your 0.5.1 requests, PowerPoint inside Boarded (I3, 0.6.0) and the 0.6.1 fixes are done.** 3D shapes (0.6.2) are next, at your request (2026-12-07); M7 waits for the changes you want to make to it; the web version (M8) comes after M7. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -98,6 +98,7 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | M5b | 3D shapes (0.6.2, next) | Cube, cuboid, cylinder, cone, sphere, pyramid, prism in the Shapes panel; turnable in 3D with a handle, hidden edges dashed |
 | M6 ✅ | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
 | M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, settings (including drawing with fingers after a stylus), tested on a tablet |
+| M8 | Web version (after M7, your request 2026-12-08) | Boarded in a browser, nothing to install, at a free GitHub Pages link (heshamhassan12345678-eng.github.io/boarded-app) that each release updates. Same board, tools, PDFs and PowerPoints as the apps. Boards and notes are kept inside the browser on that computer; PDFs and PowerPoints open with an *Open file* button or by dragging them in, and the recent ones stay listed in the chooser. Works offline once opened and can be added to the home screen or desktop like an app. Stylus pressure, mouse and touch as in the apps. Work: the file and saving code gets a browser version next to today's (21 places use device files), the PDF reader's web build, slides read without a second thread, and a Pages step in the release workflow |
 
 ## 4. Choices I made where the concept is silent (easy to change)
 - Drawing: one finger draws, two fingers zoom and move. **After a stylus is used, fingers only move the board**
