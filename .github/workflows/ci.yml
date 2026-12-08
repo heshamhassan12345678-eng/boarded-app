@@ -33,6 +33,35 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+  slides:
+    name: Slides look like LibreOffice draws them
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: LibreOffice (reference pictures only; never part of the app)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress fonts-crosextra-carlito poppler-utils
+      - run: bash tool/slides/references.sh build/slides-reference
+      - run: flutter test tool/slides/fidelity_test.dart --reporter expanded
+        env:
+          SLIDES_REFERENCE: build/slides-reference
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: slides-fidelity
+          path: |
+            build/slides-reference/*.png
+            build/slides-compare/
+          if-no-files-found: ignore
+
   assets:
     name: Asset checks
     runs-on: ubuntu-latest

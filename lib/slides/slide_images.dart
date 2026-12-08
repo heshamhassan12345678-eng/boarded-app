@@ -4,6 +4,28 @@ import 'dart:ui' as ui;
 
 import 'slide_model.dart';
 
+/// The pictures [slide] draws (its own, its groups', its background).
+Set<String> picturesOf(SlideModel slide) {
+  final out = <String>{};
+  void walk(List<SlideElement> elements) {
+    for (final e in elements) {
+      switch (e) {
+        case PictureElement(:final image):
+          out.add(image);
+        case ShapeElement(fill: PictureFill(:final image)):
+          out.add(image);
+        case GroupElement(:final children):
+          walk(children);
+        default:
+      }
+    }
+  }
+
+  walk(slide.elements);
+  if (slide.background case PictureFill(:final image)) out.add(image);
+  return out;
+}
+
 /// Decodes [bytes] [width] pixels wide (never wider than the picture is).
 typedef SlideImageDecoder = Future<ui.Image> Function(
   Uint8List bytes,
@@ -81,6 +103,15 @@ class SlideImages {
         _broken.add(key); // not a picture Flutter can read: left out
       }
     }
+  }
+
+  /// Lets go of every picture but [keys].
+  void keepOnly(Set<String> keys) {
+    _images.removeWhere((key, image) {
+      if (keys.contains(key)) return false;
+      image.dispose();
+      return true;
+    });
   }
 
   void dispose() {
