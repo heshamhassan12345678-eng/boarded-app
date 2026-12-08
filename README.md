@@ -1,7 +1,7 @@
 # Boarded
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.5.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.5.1).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -15,7 +15,8 @@ A school whiteboard that is easy to use, light on resources, and comes with a ma
 | New in 0.4.2 | **Page backgrounds:** each page has its own colour (white, cream, greys, black, chalkboard green, navy, or any colour) and paper (lines, squares, dots, graph paper, handwriting lines, isometric), with *Use on every page*. **Eraser size** for the part and pixel erasers. No tools over the PDF chooser until a PDF is open |
 | Fixed in 0.4.3 | Straight lines drawn with a mouse keep their corners (a square no longer turns into a blob), also after erasing part of them. Ctrl+Z and Delete no longer change the hidden board while the PDF chooser is open. One less redraw after scrolling a PDF |
 | New in 0.5.0 | **Geometry tools that work like real ones:** the ruler button lays a ruler, a protractor, two set squares (45° and 30°/60°) or a compass on the page. Slide them with one finger, turn them with two, and draw perfectly straight lines and arcs along their edges; the compass draws circles |
-| Next | 3D shapes in the Shapes panel (0.5.1) |
+| New in 0.5.1 | **Hand tool** back (one finger moves the board). **Delete everything** next to undo and redo, after asking; undo brings it back. **PDFs stay centred:** zoom in until the page fills the width, out until you see a whole page and a quarter of the next. In **split screen** each side keeps what was in its middle in the middle. The **lasso eraser** erases exactly what you circle, like the lasso select. Bigger select arrow; the pen and highlighter show their colour in the toolbar. Geometry: the × hangs just outside each tool (it never covers the numbers or the drawing edges), a selection under a tool can be moved, and a closed-up compass's needle can be grabbed |
+| Next | 3D shapes in the Shapes panel (0.5.2) |
 
 ![A ruler turned on squares paper with a line drawn along it and "14.5 cm" showing, a protractor with an arc, and a compass that has drawn a circle](docs/screenshots/geometry.png)
 
@@ -27,8 +28,9 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
 
 - **Draw** with one finger, a stylus or the mouse. **Zoom and move** with two fingers; on a computer, scroll to move,
   Ctrl (or Cmd) + scroll to zoom, or drag with the right mouse button. Tap the **100%** pill to go back to 100%.
+  The **hand** (under the select arrow) moves the board with one finger, the stylus or the mouse.
 - **Erasers:** tap the eraser, then tap it again to choose *Part* (whole strokes and shapes), *Lasso* (draw a loop
-  around what should go) or *Pixel* (rubs out pen, highlighter, shapes and arrows where it touches; text, notes and
+  around what should go: everything inside goes, and lines crossing the loop are cut there, like the lasso select) or *Pixel* (rubs out pen, highlighter, shapes and arrows where it touches; text, notes and
   pictures stay whole). *Size* in the same panel sets how big the part and pixel erasers are; each keeps its own
   size. The back end of a stylus erases too.
 - **Palm rejection:** once you write with a stylus, fingers move the board instead of drawing, so a resting hand
@@ -46,7 +48,7 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
 - **Colours:** every colour can be picked from the board with the eyedropper and made see-through with *Opacity*.
   To change something already drawn, select it and tap the palette button on its bar.
 - **Geometry tools** (the ruler button): tap *Ruler*, *Protractor*, *Set square 45°*, *Set square 30°/60°* or
-  *Compass* to lay it in the middle of the page; tap it again, or its ×, to take it away. They lie on the page like
+  *Compass* to lay it in the middle of the page; tap it again, or the × just outside one of its corners, to take it away. They lie on the page like
   real ones: one finger slides a tool, two fingers turn it (it clicks into 30°, 45°, 60° and 90°), and they zoom with
   the page. 1 cm on them is one square of the squares paper; on a PDF it is a centimetre of the printed page.
   - **Drawing along them:** with the pen or highlighter, start just outside an edge and draw: the line comes out
@@ -54,7 +56,8 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
     shows). You can hold the tool with one finger while the pen draws.
   - **Compass:** drag its pencil leg to open it (the radius shows), then drag the round handle on top around the
     needle to draw; a full turn makes a circle. Drag the needle or a leg to move it.
-  - The tools are not part of the drawing (the erasers and select leave them alone) and are not saved.
+  - The tools are not part of the drawing (the erasers and select leave them alone) and are not saved. While
+    something is selected, a finger inside its frame moves the selection, even over a tool.
 - **3-dot menu:** calculator, timer, stopwatch, sticky note, insert image, random name, dice. The tools open as small
   windows: drag them by the title bar, close them with ×.
 - **Page background** (3-dot menu): the page colour (+ or the eyedropper for any colour), the paper (plain, lines,
@@ -62,7 +65,9 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
   Each page keeps its own; a new page takes the one before it, and *Use on every page* gives all pages this one.
 - **PDFs:** open the actions menu (grey bar on the right) and choose *PDF mode*, or *Split screen* to keep the board
   beside the PDF (drag the bar in the middle to resize). Pick a PDF from the grid or *Open a PDF...*; write on it
-  with any tool, and scroll with two fingers or the mouse wheel. Notes are kept for each PDF. On Android, *Allow*
+  with any tool, and scroll with two fingers or the mouse wheel. The page always stays in the middle: it moves only
+  up and down, zooms in until it fills the width and out until you see a whole page with a quarter of the ones
+  around it. In split screen, each side keeps what was in its middle in the middle. Notes are kept for each PDF. On Android, *Allow*
   lets Boarded list every PDF on the device. Type in the search box to find a PDF by name. The tools appear once a
   PDF is open.
 - **Moving through a PDF:** the **‹ Page 3 / 12 ›** button goes a page back or on; tap the number to type the page
@@ -71,7 +76,8 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
 - **Show speed** (actions menu, the grey bar on the right): draws frame times at the top of the screen, to check whether the app keeps up.
 - **Computers:** Boarded fills the screen and opens only once. Close it with the red **Exit** button in the 3-dot
   menu (or at the bottom of the actions menu).
-- **Undo / redo:** the pills, or Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac).
+- **Undo / redo:** the pills, or Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac). The bin beside them deletes everything on
+  the page (or every note on the PDF) after asking; undo brings it all back.
 - Everything is saved automatically on the device.
 
 ## Download

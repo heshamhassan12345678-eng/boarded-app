@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size), the 0.4.3 fixes and the geometry tools (0.5.0) are done.** 3D shapes (0.5.1) are next, at your request (2026-12-07); PowerPoint (I3) and M7 wait for the changes you want to make to them. Answers to the open questions are in section 5.
+Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size), the 0.4.3 fixes, the geometry tools (0.5.0) and your 0.5.1 requests are done.** 3D shapes (0.5.2) are next, at your request (2026-12-07); PowerPoint (I3) and M7 wait for the changes you want to make to them. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
@@ -94,7 +94,8 @@ Each milestone ends with green CI and installable builds for all six platforms.
 | F ✅ | Fixes (0.4.3) | Straight mouse lines keep their corners (the finished line stays within half a pixel of the one drawn; erasing and lasso cuts keep the rest in place); keys do nothing to the hidden board behind the PDF chooser; no extra PDF redraw after scrolling; screenshots repeat exactly. README: Android updates need no uninstall (checked: one signing certificate, rising version codes) |
 | I3 | Improvements 3 (after M5) | PowerPoint (.pptx) inside Boarded with its own reader, one slide at a time, notes per slide |
 | M5a ✅ | Geometry tools (0.5.0) | Ruler, protractor, set squares 45° and 30°/60°, compass that behave like real ones: laid on the page from the ruler button, slid with one finger and turned with two (clicking into 30°/45°), drawn along in perfectly straight lines and arcs with the length or angle shown, held with a finger while the pen draws; the compass opens with its pencil leg and draws with its handle. 1 cm = one default square; on PDFs a printed cm. Design: [specs/2026-12-07-geometry-design.md](superpowers/specs/2026-12-07-geometry-design.md), speed in [perf.md](perf.md) |
-| M5b | 3D shapes (0.5.1, next) | Cube, cuboid, cylinder, cone, sphere, pyramid, prism in the Shapes panel; turnable in 3D with a handle, hidden edges dashed |
+| Q ✅ | Your requests (0.5.1, 2026-12-08) | Hand tool back; *Delete everything* (asks, one undo step); PDFs always centred left to right, zoom from 1.5 pages tall to the page width, zooming from the fingers' height; panes keep their middle (left to right) when they change size, the top stays (so the on-screen keyboard moves nothing); lasso eraser cuts like the lasso select; select arrow 20% bigger; pen and highlighter always tinted. Geometry fixes: × just outside each tool, a selection under a tool moves first, the nearer of needle and pencil wins on a closed-up compass |
+| M5b | 3D shapes (0.5.2, next) | Cube, cuboid, cylinder, cone, sphere, pyramid, prism in the Shapes panel; turnable in 3D with a handle, hidden edges dashed |
 | M6 ✅ | PDF + split screen | Picker grid (thumbnail + name), PDF mode with the same tools, annotations kept per PDF, per-platform discovery. **Split screen** (actions menu): the board takes the side you choose (left or right), the other side shows the PDF picker and then the PDF; a draggable divider sets the split; the same toolbar works on both sides |
 | M7 | Polish | Smart Drawing (shape recognition), export PNG/PDF, settings (including drawing with fingers after a stylus), tested on a tablet |
 
@@ -146,8 +147,8 @@ Each milestone ends with green CI and installable builds for all six platforms.
 - **Lasso select** (2026-12-05): chooses exactly what is inside the loop; lines, shapes and arrows crossing it are cut
   there. Text, notes and pictures move whole when mostly inside. Selecting by tapping or dragging a box still picks
   whole things. A cut is undone together with the first change to it, and put back if you let go without changing it.
-- **Hand tool** (2026-12-05): removed from the toolbar. The board moves with two fingers, the mouse wheel or the
-  right mouse button.
+- **Hand tool** (2026-12-05): removed from the toolbar. **Brought back on 2026-12-08** (under the select arrow):
+  one finger moves the board; on a PDF it scrolls up and down.
 - **Shapes** (2026-12-05): every group from your Zoom screenshots except UML, BPMN and entity relationship: basic
   shapes, flowchart, callouts, equations, quadrant chart, containers and connectors (73 in all, drawn by Boarded, not
   copied). The panel has Shapes and Style tabs; groups fold, Basic shapes is open at first.

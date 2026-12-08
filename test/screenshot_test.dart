@@ -772,12 +772,12 @@ void main() {
         const Size(1280, 800),
         pdfLibrary: MemoryPdfLibrary(onDevice: [worksheet]),
       );
-      // On the board: a fraction worked out with the pen.
+      await openActions(tester, 'action-split-left');
+      await waitForPdfPictures(tester);
+      // On the board's half: a fraction worked out with the pen.
       await _line(tester, [const Offset(140, 160), const Offset(200, 160)]);
       await _line(tester, [const Offset(170, 120), const Offset(170, 140)]);
       await _line(tester, _wave(const Offset(120, 260), 420, 20, 40));
-      await openActions(tester, 'action-split-left');
-      await waitForPdfPictures(tester);
       await tester.tap(find.byKey(const ValueKey('pdf-tile-0')));
       await waitForPdfPictures(tester);
       // On the PDF: highlight question 1 and write an answer.
