@@ -465,4 +465,22 @@ void main() {
       );
     }
   });
+
+  testWidgets('split screen icons: board on the right is the mirror image', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('actions-handle')));
+    await tester.pumpAndSettle();
+    Iterable<Transform> flips(String key) => tester.widgetList<Transform>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(Transform),
+      ),
+    );
+    bool mirrored(String key) =>
+        flips(key).any((t) => t.transform.storage[0] == -1);
+    expect(mirrored('action-split-left'), isFalse);
+    expect(mirrored('action-split-right'), isTrue);
+  });
 }

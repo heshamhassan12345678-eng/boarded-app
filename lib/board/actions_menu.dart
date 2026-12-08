@@ -51,10 +51,14 @@ class BoardAction {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.mirrored = false,
   });
 
   final String key;
   final String icon;
+
+  /// The icon drawn as its mirror image (the board on the other side).
+  final bool mirrored;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -95,6 +99,7 @@ class ActionsDrawer extends StatelessWidget {
               title: a.title,
               subtitle: a.subtitle,
               onTap: a.onTap,
+              mirrored: a.mirrored,
             ),
           if (onExit != null) ...[
             const SizedBox(height: 24),
@@ -119,17 +124,21 @@ class _ActionTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.mirrored = false,
   });
 
   final String icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final bool mirrored;
 
   @override
   Widget build(BuildContext context) => ListTile(
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    leading: SymbolIcon(icon),
+    leading: mirrored
+        ? Transform.flip(flipX: true, child: SymbolIcon(icon))
+        : SymbolIcon(icon),
     title: Text(
       title,
       style: const TextStyle(

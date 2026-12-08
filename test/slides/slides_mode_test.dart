@@ -20,6 +20,9 @@ late Directory temp;
 late String worksheet, lesson, old;
 
 class Rig {
+  Rig(this.settings);
+
+  final MemorySettingsStore settings;
   final store = MemoryBoardStore();
   final notes = MemoryPdfNotesStore();
   late final library = MemoryPdfLibrary(onDevice: [worksheet, lesson, old]);
@@ -51,15 +54,17 @@ Future<void> untilSlides(WidgetTester tester) async {
   await settle(tester);
 }
 
-Future<Rig> pumpApp(WidgetTester tester) async {
+Future<Rig> pumpApp(WidgetTester tester, {bool seenNotice = true}) async {
   tester.view.physicalSize = const ui.Size(1280, 800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  final rig = Rig();
+  final rig = Rig(
+    MemorySettingsStore({if (seenNotice) 'slidesNoticeSeen': true}),
+  );
   await tester.pumpWidget(
     BoardedApp(
       store: rig.store,
-      settings: MemorySettingsStore(),
+      settings: rig.settings,
       pdfLibrary: rig.library,
       pdfNotes: rig.notes,
       // PowerPoints are read for real; PDFs are fakes.
@@ -220,5 +225,30 @@ void main() {
     final geometry = pane(tester).widget.geometry!;
     expect(geometry.unitsPerCm, closeTo(1000 / (960 / (72 / 2.54)), 1e-9));
     expect(geometry, isA<GeometryTools>());
+  });
+
+  testWidgets('the first PowerPoint says the reader is experimental, once', (
+    tester,
+  ) async {
+    final rig = await pumpApp(tester, seenNotice: false);
+    await action(tester, 'action-pdf-mode');
+    await settle(tester);
+    await tester.tap(find.text('lesson.pptx'));
+    await untilSlides(tester);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('experimental'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('slides-notice-ok')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('experimental'), findsNothing);
+    expect(rig.settings.values['slidesNoticeSeen'], isTrue);
+
+    // Another PowerPoint later: no notice.
+    await action(tester, 'action-pdf-other');
+    await settle(tester);
+    await tester.tap(find.text('lesson.pptx'));
+    await untilSlides(tester);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('experimental'), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
   });
 }

@@ -217,6 +217,7 @@ class _BoardScreenState extends State<BoardScreen> {
         _pdfActive = true;
       });
       await old?.close();
+      if (session is SlideSession) await _slidesNotice();
     } catch (e) {
       debugPrint('Boarded: could not open $path ($e).');
       if (!mounted) return;
@@ -231,6 +232,33 @@ class _BoardScreenState extends State<BoardScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(message)));
     }
+  }
+
+  /// Says once, the first time a PowerPoint is opened, that Boarded's own
+  /// slide reader is experimental.
+  Future<void> _slidesNotice() async {
+    final values = await _settings.load();
+    if (values['slidesNoticeSeen'] == true || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('slides-notice'),
+        title: const Text('PowerPoint in Boarded'),
+        content: const Text(
+          'Boarded draws the slides itself. This is experimental: some slides '
+          'may not look exactly as in PowerPoint. Animations, video and sound '
+          'are not shown.',
+        ),
+        actions: [
+          FilledButton(
+            key: const ValueKey('slides-notice-ok'),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    await _settings.save({...await _settings.load(), 'slidesNoticeSeen': true});
   }
 
   /// A PowerPoint turned to another slide: its notes are now in front.
@@ -275,6 +303,7 @@ class _BoardScreenState extends State<BoardScreen> {
       icon: 'split',
       title: 'Split screen: board on the right',
       subtitle: 'A PDF or PowerPoint on the left',
+      mirrored: true,
       onTap: () => _setMode(_Mode.split, boardLeft: false),
     );
     final board = BoardAction(

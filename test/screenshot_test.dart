@@ -816,6 +816,7 @@ void main() {
       await _show(
         tester,
         const Size(1280, 800),
+        settings: MemorySettingsStore({'slidesNoticeSeen': true}),
         pdfLibrary: MemoryPdfLibrary(
           onDevice: [
             deck('text', 'Adding fractions.pptx'),
@@ -841,6 +842,7 @@ void main() {
       await _show(
         tester,
         const Size(1280, 800),
+        settings: MemorySettingsStore({'slidesNoticeSeen': true}),
         pdfLibrary: MemoryPdfLibrary(
           onDevice: [deck('text', 'Adding fractions.pptx')],
         ),
