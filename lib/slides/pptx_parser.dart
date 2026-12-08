@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show Offset, Rect;
 
 import 'package:xml/xml.dart';
 
@@ -6,6 +7,7 @@ import 'drawingml.dart';
 import 'ooxml.dart';
 import 'pptx_package.dart';
 import 'slide_model.dart';
+import 'tables.dart';
 import 'text_styles.dart';
 import 'theme.dart';
 
@@ -30,6 +32,12 @@ class _DeckReader {
 
   final PptxPackage p;
   final Map<String, Uint8List> images = {};
+  late final size = slideSizeEmu(p);
+
+  /// The presentation's table styles (`ppt/tableStyles.xml`).
+  late final XmlElement? tableStyles = root(
+    related(p.presentationPart, 'tableStyles'),
+  );
 
   String? related(String? part, String type) {
     if (part == null) return null;
@@ -55,7 +63,11 @@ class _DeckReader {
 
   SlideModel slide(String part) {
     final slide = root(part);
-    if (slide == null) return const SlideModel(elements: []);
+    if (slide == null) {
+      return SlideModel(
+        elements: [MissingElement(box: Offset.zero & size, label: 'Slide')],
+      );
+    }
     final layoutPart = related(part, 'slideLayout');
     final masterPart = related(layoutPart, 'slideMaster');
     final layout = root(layoutPart), master = root(masterPart);
@@ -105,14 +117,21 @@ class _DeckReader {
             at(master, ['cSld', 'spTree']),
             _Level.master,
             ctx(masterPart),
+            masterPart,
           ),
         if (showMaster && layoutPart != null)
           ...tree.read(
             at(layout, ['cSld', 'spTree']),
             _Level.layout,
             ctx(layoutPart),
+            layoutPart,
           ),
-        ...tree.read(at(slide, ['cSld', 'spTree']), _Level.slide, ctx(part)),
+        ...tree.read(
+          at(slide, ['cSld', 'spTree']),
+          _Level.slide,
+          ctx(part),
+          part,
+        ),
       ],
     );
   }
@@ -136,24 +155,43 @@ class _TreeReader {
   /// The presentation's `p:defaultTextStyle`.
   final XmlElement? defaultText;
 
-  List<SlideElement> read(XmlElement? tree, _Level level, DrawingContext ctx) {
+  /// The elements of a shape tree (or of a group) that [owner] holds.
+  List<SlideElement> read(
+    XmlElement? tree,
+    _Level level,
+    DrawingContext ctx,
+    String owner,
+  ) {
     final out = <SlideElement>[];
     for (final e in tree?.childElements ?? const <XmlElement>[]) {
-      final element = switch (e.name.local) {
-        'sp' || 'cxnSp' => _shape(e, level, ctx),
-        'grpSp' => _group(e, level, ctx),
-        _ => null,
-      };
-      if (element != null) out.add(element);
+      switch (e.name.local) {
+        case 'sp' || 'cxnSp':
+          out.addAll([?_shape(e, level, ctx)]);
+        case 'grpSp':
+          out.addAll([?_group(e, level, ctx, owner)]);
+        case 'pic':
+          out.addAll([?_picture(e, level, ctx)]);
+        case 'graphicFrame':
+          out.addAll([?_frame(e, level, ctx, owner)]);
+        case 'AlternateContent':
+          // What a newer PowerPoint adds (equations, ink...) comes with a
+          // fallback older readers draw: so does Boarded.
+          out.addAll(read(child(e, 'Fallback'), level, ctx, owner));
+      }
     }
     return out;
   }
 
-  SlideElement? _group(XmlElement e, _Level level, DrawingContext ctx) {
+  SlideElement? _group(
+    XmlElement e,
+    _Level level,
+    DrawingContext ctx,
+    String owner,
+  ) {
     final props = child(e, 'grpSpPr');
     final place = placementOf(child(props, 'xfrm'));
     final inner = ctx.copyWith(groupFill: readFill(props, ctx));
-    final children = read(e, level, inner);
+    final children = read(e, level, inner, owner);
     if (place == null || children.isEmpty) return null;
     return GroupElement(
       box: place.box,
@@ -216,6 +254,117 @@ class _TreeReader {
       fill: fill ?? refFill(child(style, 'fillRef'), ctx) ?? const NoFill(),
       outline: outline,
       text: readText(child(e, 'txBody'), sources, ctx, fonts),
+    );
+  }
+
+  SlideElement? _picture(XmlElement e, _Level level, DrawingContext ctx) {
+    final ph = placeholderOf(e);
+    if (ph != null && level != _Level.slide) return null;
+    final chain = [e, ...?(ph == null ? null : _inherited(ph))];
+    final place = chain
+        .map((s) => placementOf(child(_props(s), 'xfrm')))
+        .nonNulls
+        .firstOrNull;
+    if (place == null) return null;
+    final blipFill = child(e, 'blipFill');
+    final key = ctx.keepImage(relAttr(child(blipFill, 'blip'), 'embed'));
+    if (key == null) {
+      return MissingElement(box: place.box, label: 'Picture');
+    }
+    final lower = key.toLowerCase();
+    if (lower.endsWith('.emf') || lower.endsWith('.wmf')) {
+      return MissingElement(box: place.box, label: 'Picture (EMF)');
+    }
+    final props = _props(e);
+    return PictureElement(
+      box: place.box,
+      rotation: place.rotation,
+      flipH: place.flipH,
+      flipV: place.flipV,
+      image: key,
+      crop: cropOf(child(blipFill, 'srcRect')),
+      geometry: geometryOf(props) ?? const PresetGeometry('rect'),
+      outline: readOutline(
+        child(props, 'ln'),
+        ctx,
+        refOutline(at(e, ['style', 'lnRef']), ctx),
+      ),
+    );
+  }
+
+  /// A graphic frame: a table, SmartArt, a chart or an embedded object.
+  SlideElement? _frame(
+    XmlElement e,
+    _Level level,
+    DrawingContext ctx,
+    String owner,
+  ) {
+    final place = placementOf(child(e, 'xfrm'));
+    if (place == null) return null;
+    final data = at(e, ['graphic', 'graphicData']);
+    final uri = attr(data, 'uri') ?? '';
+    if (uri.endsWith('/table') && child(data, 'tbl') != null) {
+      return readTable(
+        child(data, 'tbl')!,
+        place.box,
+        ctx,
+        styles: deck.tableStyles,
+        textDefaults: [?defaultText],
+        fonts: fonts,
+      );
+    }
+    if (uri.endsWith('/diagram')) {
+      return _smartArt(data!, place.box, ctx, owner) ??
+          MissingElement(box: place.box, label: 'SmartArt');
+    }
+    if (uri.endsWith('/chart')) {
+      return MissingElement(box: place.box, label: 'Chart');
+    }
+    if (uri.endsWith('/ole')) {
+      // Embedded objects keep a picture of themselves.
+      final pic = descendantsNamed(data!, 'pic').firstOrNull;
+      final key = ctx.keepImage(
+        relAttr(at(pic, ['blipFill', 'blip']), 'embed'),
+      );
+      if (key != null) {
+        return PictureElement(box: place.box, image: key);
+      }
+      return MissingElement(box: place.box, label: 'Embedded object');
+    }
+    return MissingElement(box: place.box, label: 'Object');
+  }
+
+  /// SmartArt as the shapes PowerPoint saved for it (`dsp:drawing`), in a
+  /// group the size of its frame.
+  SlideElement? _smartArt(
+    XmlElement data,
+    Rect box,
+    DrawingContext ctx,
+    String owner,
+  ) {
+    final ids = child(data, 'relIds');
+    final model = deck.p.target(owner, relAttr(ids, 'dm'));
+    final ext = model == null
+        ? null
+        : descendantsNamed(deck.p.xml(model)!, 'dataModelExt').firstOrNull;
+    // The drawing hangs off the slide: by the data model's pointer, else the
+    // slide's only diagram drawing.
+    final drawing =
+        deck.p.target(owner, attr(ext, 'relId')) ??
+        deck.related(owner, 'diagramDrawing');
+    final tree = at(deck.root(drawing), ['spTree']);
+    if (drawing == null || tree == null) return null;
+    final children = read(
+      tree,
+      _Level.slide,
+      ctx.copyWith(keepImage: (rel) => deck.keep(drawing, rel)),
+      drawing,
+    );
+    if (children.isEmpty) return null;
+    return GroupElement(
+      box: box,
+      childBox: Rect.fromLTWH(0, 0, box.width, box.height),
+      children: children,
     );
   }
 

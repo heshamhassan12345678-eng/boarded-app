@@ -79,6 +79,75 @@ class GroupElement extends SlideElement {
   final List<SlideElement> children;
 }
 
+/// A picture ([image] is its key in [Deck.images]), cut to [crop] (fractions
+/// of the picture) and shaped by [geometry] (a rectangle, or an ellipse...).
+class PictureElement extends SlideElement {
+  const PictureElement({
+    required super.box,
+    super.rotation,
+    super.flipH,
+    super.flipV,
+    required this.image,
+    this.crop,
+    this.geometry = const PresetGeometry('rect'),
+    this.outline,
+  });
+
+  final String image;
+  final Rect? crop;
+  final Geometry geometry;
+  final Outline? outline;
+}
+
+/// A table: column widths and row heights (EMU) and its cells. A merged cell
+/// spans several; the cells it covers are not listed.
+class TableElement extends SlideElement {
+  const TableElement({
+    required super.box,
+    required this.columnsEmu,
+    required this.rowsEmu,
+    required this.cells,
+  });
+
+  final List<double> columnsEmu, rowsEmu;
+  final List<TableCell> cells;
+}
+
+class TableCell {
+  const TableCell({
+    required this.row,
+    required this.column,
+    this.rowSpan = 1,
+    this.columnSpan = 1,
+    this.fill = const NoFill(),
+    this.left,
+    this.right,
+    this.top,
+    this.bottom,
+    this.insetsEmu = (91440, 45720, 91440, 45720),
+    this.anchor = TextAnchor.top,
+    this.text,
+  });
+
+  final int row, column, rowSpan, columnSpan;
+  final Fill fill;
+  final Outline? left, right, top, bottom;
+
+  /// The cell's margins (EMU: left, top, right, bottom) and where its text
+  /// sits up and down.
+  final (double, double, double, double) insetsEmu;
+  final TextAnchor anchor;
+  final TextBody? text;
+}
+
+/// Something Boarded cannot draw (a chart with no picture saved, an embedded
+/// object...): a grey box with [label].
+class MissingElement extends SlideElement {
+  const MissingElement({required super.box, required this.label});
+
+  final String label;
+}
+
 // --- Geometry ------------------------------------------------------------
 
 /// A shape's outline: one of DrawingML's preset shapes, or its own paths.

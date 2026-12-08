@@ -27,13 +27,16 @@ class DrawingContext {
   /// What `a:grpFill` means here: the fill of the group around.
   final Fill? groupFill;
 
-  DrawingContext copyWith({ColorContext? colours, Fill? groupFill}) =>
-      DrawingContext(
-        colours: colours ?? this.colours,
-        formats: formats,
-        keepImage: keepImage,
-        groupFill: groupFill ?? this.groupFill,
-      );
+  DrawingContext copyWith({
+    ColorContext? colours,
+    Fill? groupFill,
+    String? Function(String? rel)? keepImage,
+  }) => DrawingContext(
+    colours: colours ?? this.colours,
+    formats: formats,
+    keepImage: keepImage ?? this.keepImage,
+    groupFill: groupFill ?? this.groupFill,
+  );
 }
 
 const _fillKinds = {
