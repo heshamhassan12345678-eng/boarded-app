@@ -256,7 +256,11 @@ ShapeDefinition shapeDefinitionOf(XmlElement e) {
         GeometryPath(
           w: double.tryParse(attr(path, 'w') ?? ''),
           h: double.tryParse(attr(path, 'h') ?? ''),
-          fill: attr(path, 'fill') != 'none',
+          fill:
+              PathFill.values
+                  .where((f) => f.name == (attr(path, 'fill') ?? 'norm'))
+                  .firstOrNull ??
+              PathFill.norm,
           stroke: boolAttr(path, 'stroke', true),
           commands: [
             for (final c in path.childElements)

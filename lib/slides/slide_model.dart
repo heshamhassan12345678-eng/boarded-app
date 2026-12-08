@@ -126,15 +126,22 @@ class GeometryPath {
   const GeometryPath({
     this.w,
     this.h,
-    this.fill = true,
+    this.fill = PathFill.norm,
     this.stroke = true,
     required this.commands,
   });
 
   final double? w, h;
-  final bool fill, stroke;
+
+  /// How the path is filled: not at all, or with the shape's fill, made
+  /// lighter or darker (the faces of a cube or a can).
+  final PathFill fill;
+  final bool stroke;
   final List<PathCommand> commands;
 }
+
+/// DrawingML's path fill modes.
+enum PathFill { none, norm, lighten, lightenLess, darken, darkenLess }
 
 /// A step of a path. Numbers are kept as written: a value or a guide's name.
 sealed class PathCommand {
