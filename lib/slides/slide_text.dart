@@ -7,13 +7,13 @@ import 'slide_model.dart';
 const double _emuPerPt = 12700;
 
 /// Which bundled font draws a PowerPoint font: Calibri (the usual body font)
-/// gets [calibri], everything else Inter; Arabic and other scripts Inter does
-/// not have fall back to Noto Sans Arabic.
+/// gets [calibri], everything else Inter; Arabic, which neither has, falls back
+/// to Noto Sans Arabic.
 class FontChoice {
-  const FontChoice({this.calibri = 'Inter'});
+  const FontChoice({this.calibri = 'Carlito'});
 
-  /// The family drawn for Calibri (Carlito, when the app bundles it: it is
-  /// made to the same widths, so lines wrap as in PowerPoint).
+  /// The family drawn for Calibri: Carlito, bundled with the app, is made to
+  /// the same widths, so lines wrap as in PowerPoint.
   final String calibri;
 
   String family(String font) => switch (font.toLowerCase()) {

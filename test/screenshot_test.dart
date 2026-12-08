@@ -50,6 +50,7 @@ Future<void> _loadRoboto() async {
       'Noto Sans Arabic',
       ['NotoSansArabic-Regular.ttf', 'NotoSansArabic-Bold.ttf'],
     ),
+    ('Carlito', ['Carlito-Regular.ttf', 'Carlito-Bold.ttf']),
   ]) {
     final bundled = FontLoader(family);
     for (final file in files) {

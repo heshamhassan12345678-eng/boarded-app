@@ -26,6 +26,8 @@ import 'package:boarded/drawing/live_stroke.dart';
 import 'package:boarded/drawing/page_content.dart';
 import 'package:boarded/pdf/device_memory.dart';
 import 'package:boarded/pdf/pdf_pages.dart';
+import 'package:boarded/slides/pptx_parser.dart';
+import 'package:boarded/slides/slide_deck.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test/pdf/fake_pdf.dart';
@@ -570,6 +572,37 @@ void main() {
           'v0.5.0 geometry: all five tools, frame at ${(scale * 100).round()}% +',
           await median(frame),
         );
+      }
+    });
+  });
+
+  group('slides', () {
+    test('reading a deck, and drawing a slide 1920 px wide', () async {
+      double median(List<double> xs) => (xs..sort())[xs.length ~/ 2];
+      for (final name in ['text', 'tables', 'pictures', 'shapes']) {
+        final bytes = File('test/slides/data/$name.pptx').readAsBytesSync();
+        final reads = <double>[];
+        for (var i = 0; i < 9; i++) {
+          final watch = Stopwatch()..start();
+          parsePptx(bytes);
+          reads.add(watch.elapsedMicroseconds / 1000);
+        }
+        report('slides: read $name.pptx', median(reads));
+        final deck = SlideDeck.of(parsePptx(bytes));
+        final slide = name == 'text' ? 1 : 0;
+        (await deck.renderPage(slide, 1920)).dispose(); // pictures decoded
+        final draws = <double>[];
+        for (var i = 0; i < 9; i++) {
+          final watch = Stopwatch()..start();
+          final image = await deck.renderPage(slide, 1920);
+          draws.add(watch.elapsedMicroseconds / 1000);
+          image.dispose();
+        }
+        report(
+          'slides: draw $name slide ${slide + 1} at 1920 px',
+          median(draws),
+        );
+        await deck.dispose();
       }
     });
   });

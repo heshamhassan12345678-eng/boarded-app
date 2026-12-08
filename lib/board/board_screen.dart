@@ -267,14 +267,14 @@ class _BoardScreenState extends State<BoardScreen> {
       key: 'action-split-left',
       icon: 'split',
       title: 'Split screen: board on the left',
-      subtitle: 'A PDF on the right',
+      subtitle: 'A PDF or PowerPoint on the right',
       onTap: () => _setMode(_Mode.split, boardLeft: true),
     );
     final splitRight = BoardAction(
       key: 'action-split-right',
       icon: 'split',
       title: 'Split screen: board on the right',
-      subtitle: 'A PDF on the left',
+      subtitle: 'A PDF or PowerPoint on the left',
       onTap: () => _setMode(_Mode.split, boardLeft: false),
     );
     final board = BoardAction(
