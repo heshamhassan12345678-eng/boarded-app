@@ -36,7 +36,7 @@ Map<String, Color> themeColours(XmlElement? theme) {
   return {
     for (final slot in scheme?.childElements ?? const <XmlElement>[])
       if (slot.childElements.firstOrNull case final c?)
-        if (resolveColor(c, base) case final colour?) slot.name.local: colour,
+        slot.name.local: ?resolveColor(c, base),
   };
 }
 

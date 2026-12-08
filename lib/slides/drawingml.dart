@@ -224,8 +224,7 @@ Geometry? geometryOf(XmlElement? props) {
   if (preset != null) {
     return PresetGeometry(attr(preset, 'prst') ?? 'rect', {
       for (final gd in childrenNamed(child(preset, 'avLst'), 'gd'))
-        if (attr(gd, 'name') case final name?)
-          if (_value(attr(gd, 'fmla')) case final v?) name: v,
+        if (attr(gd, 'name') case final name?) name: ?_value(attr(gd, 'fmla')),
     });
   }
   final custom = child(props, 'custGeom');

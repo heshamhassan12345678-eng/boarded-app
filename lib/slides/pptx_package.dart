@@ -106,17 +106,16 @@ class PptxPackage {
     if (doc == null) return const {};
     return {
       for (final r in childrenNamed(doc.rootElement, 'Relationship'))
-        if (attr(r, 'Id') case final id?)
-          id: () {
-            final target = attr(r, 'Target') ?? '';
-            final external = attr(r, 'TargetMode') == 'External';
-            return PptxRel(
-              id,
-              attr(r, 'Type') ?? '',
-              external ? target : resolvePart(folder, target),
-              external: external,
-            );
-          }(),
+        ?attr(r, 'Id'): () {
+          final target = attr(r, 'Target') ?? '';
+          final external = attr(r, 'TargetMode') == 'External';
+          return PptxRel(
+            id,
+            attr(r, 'Type') ?? '',
+            external ? target : resolvePart(folder, target),
+            external: external,
+          );
+        }(),
     };
   });
 
