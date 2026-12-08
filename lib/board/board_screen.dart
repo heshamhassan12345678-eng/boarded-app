@@ -47,6 +47,7 @@ import 'actions_menu.dart';
 import 'background_panel.dart';
 import 'board_document.dart';
 import 'page_switcher.dart';
+import '../document/document_source.dart';
 
 /// The main board (concept: "First: Main Board").
 class BoardScreen extends StatefulWidget {
@@ -84,7 +85,7 @@ class BoardScreen extends StatefulWidget {
 
   /// PDF mode: where PDFs are found, how they are opened, where notes on them go.
   final PdfLibrary? pdfLibrary;
-  final PdfOpener? pdfOpener;
+  final DocumentOpener? pdfOpener;
   final PdfNotesStore? pdfNotes;
 
   /// The dice and the name picker; a new random one by default.
@@ -142,7 +143,7 @@ class _BoardScreenState extends State<BoardScreen> {
   late final PdfLibrary _pdfLibrary =
       widget.pdfLibrary ?? DevicePdfLibrary(_settings);
   late final PdfNotesStore _pdfNotes = widget.pdfNotes ?? FilePdfNotesStore();
-  PdfOpener get _pdfOpener => widget.pdfOpener ?? openPdfFile;
+  DocumentOpener get _pdfOpener => widget.pdfOpener ?? openPdfFile;
 
   /// The open PDF's pane (to turn its pages from the keyboard).
   final GlobalKey<PdfPaneState> _pdfPane = GlobalKey();

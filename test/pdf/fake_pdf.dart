@@ -1,10 +1,10 @@
 import 'dart:ui' as ui;
 
-import 'package:boarded/pdf/pdf_source.dart';
+import 'package:boarded/document/document_source.dart';
 
 /// A PDF for tests: [pages] portrait pages (or pages of the given sizes), each
 /// drawn as a grey square on white.
-class FakePdf implements PdfSource {
+class FakePdf implements DocumentSource {
   FakePdf({int pages = 3})
     : pageSizes = List.filled(pages, const ui.Size(600, 800));
 

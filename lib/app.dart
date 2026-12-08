@@ -7,10 +7,10 @@ import 'drawing/image_library.dart';
 import 'more/insert_image.dart';
 import 'pdf/pdf_library.dart';
 import 'pdf/pdf_notes_store.dart';
-import 'pdf/pdf_source.dart';
 import 'storage/board_store.dart';
 import 'storage/settings_store.dart';
 import 'theme.dart';
+import 'document/document_source.dart';
 
 class BoardedApp extends StatefulWidget {
   const BoardedApp({
@@ -39,7 +39,7 @@ class BoardedApp extends StatefulWidget {
 
   /// PDF mode; tests pass their own.
   final PdfLibrary? pdfLibrary;
-  final PdfOpener? pdfOpener;
+  final DocumentOpener? pdfOpener;
   final PdfNotesStore? pdfNotes;
 
   /// The dice and the name picker; tests pass a seeded one so screenshots repeat.

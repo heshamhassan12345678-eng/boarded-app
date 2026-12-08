@@ -3,25 +3,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-/// An open PDF: its page sizes, and pages drawn as pictures on request.
-abstract class PdfSource {
-  /// Each page's size in points (1/72 inch), in order.
-  List<ui.Size> get pageSizes;
-
-  /// Page [index] drawn [pixelWidth] pixels wide, on white; with [part] (in
-  /// fractions of the page, 0..1), only that part of the page drawn that big.
-  Future<ui.Image> renderPage(int index, int pixelWidth, {ui.Rect? part});
-
-  Future<void> dispose();
-}
-
-/// Opens the PDF at a path (tests use their own).
-typedef PdfOpener = Future<PdfSource> Function(String path);
+import '../document/document_source.dart';
 
 bool _pdfiumReady = false;
 
 /// Opens a PDF with PDFium (the pdfrx package).
-Future<PdfSource> openPdfFile(String path) async {
+Future<DocumentSource> openPdfFile(String path) async {
   if (!_pdfiumReady) {
     await pdfrxFlutterInitialize();
     _pdfiumReady = true;
@@ -31,9 +18,9 @@ Future<PdfSource> openPdfFile(String path) async {
 
 /// The PDFium source for an already open document (tests open it themselves).
 @visibleForTesting
-PdfSource pdfSourceOf(PdfDocument document) => _PdfrxSource(document);
+DocumentSource pdfSourceOf(PdfDocument document) => _PdfrxSource(document);
 
-class _PdfrxSource implements PdfSource {
+class _PdfrxSource implements DocumentSource {
   _PdfrxSource(this._doc)
     : pageSizes = [for (final p in _doc.pages) ui.Size(p.width, p.height)];
 

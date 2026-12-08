@@ -5,7 +5,7 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 
-import 'pdf_source.dart';
+import '../document/document_source.dart';
 
 /// Pictures of PDF pages, drawn when needed at the sharpness the zoom asks for,
 /// within a memory budget (light on memory).
@@ -23,7 +23,7 @@ class PdfPageImages extends ChangeNotifier {
     this.maxFullWidth = 3200,
   });
 
-  final PdfSource _source;
+  final DocumentSource _source;
 
   /// The memory page pictures may use, in bytes (more only if the pages on
   /// screen need it).

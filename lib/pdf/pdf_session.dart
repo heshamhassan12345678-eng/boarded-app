@@ -9,7 +9,7 @@ import 'device_memory.dart';
 import 'pdf_layout.dart';
 import 'pdf_notes_store.dart';
 import 'pdf_pages.dart';
-import 'pdf_source.dart';
+import '../document/document_source.dart';
 
 /// One open PDF: its pages, and the notes written on it, saved a second after each
 /// change and when it is closed (one notes file per PDF).
@@ -35,7 +35,7 @@ class PdfSession {
 
   static Future<PdfSession> open(
     String path, {
-    required PdfOpener opener,
+    required DocumentOpener opener,
     required PdfNotesStore notes,
     PdfBudget budget = PdfBudget.unknown,
   }) async {
@@ -85,7 +85,7 @@ class PdfSession {
 
   final String path;
   final String id;
-  final PdfSource source;
+  final DocumentSource source;
   final PdfLayout layout;
   final PdfPageImages pages;
   final PageContent content;

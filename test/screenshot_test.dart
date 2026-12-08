@@ -23,6 +23,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:boarded/document/document_source.dart';
 
 final bool _enabled = Platform.environment.containsKey('SCREENSHOT');
 
@@ -60,7 +61,7 @@ Future<void> _loadRoboto() async {
   }
 }
 
-Future<PdfSource> _realPdf(String path) async {
+Future<DocumentSource> _realPdf(String path) async {
   await pdfrxInitialize();
   return pdfSourceOf(await PdfDocument.openFile(path));
 }
