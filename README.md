@@ -1,7 +1,8 @@
 # Boarded
 
-A school whiteboard that is easy to use, light on resources, and comes with a main board and a PDF viewer.
-**Early beta (0.5.1).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+A school whiteboard that is easy to use, light on resources, and comes with a main board, a PDF viewer and its own
+PowerPoint reader.
+**Early beta (0.6.0).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -16,7 +17,10 @@ A school whiteboard that is easy to use, light on resources, and comes with a ma
 | Fixed in 0.4.3 | Straight lines drawn with a mouse keep their corners (a square no longer turns into a blob), also after erasing part of them. Ctrl+Z and Delete no longer change the hidden board while the PDF chooser is open. One less redraw after scrolling a PDF |
 | New in 0.5.0 | **Geometry tools that work like real ones:** the ruler button lays a ruler, a protractor, two set squares (45° and 30°/60°) or a compass on the page. Slide them with one finger, turn them with two, and draw perfectly straight lines and arcs along their edges; the compass draws circles |
 | New in 0.5.1 | **Hand tool** back (one finger moves the board). **Delete everything** next to undo and redo, after asking; undo brings it back. **PDFs stay centred:** zoom in until the page fills the width, out until you see a whole page and a quarter of the next. In **split screen** each side keeps what was in its middle in the middle. The **lasso eraser** erases exactly what you circle, like the lasso select. Bigger select arrow; the pen and highlighter show their colour in the toolbar. Geometry: the × hangs just outside each tool (it never covers the numbers or the drawing edges), a selection under a tool can be moved, and a closed-up compass's needle can be grabbed |
-| Next | 3D shapes in the Shapes panel (0.5.2) |
+| New in 0.6.0 | **PowerPoint inside Boarded:** `.pptx` lessons open in Boarded's own reader (no other app, no internet), one slide at a time with the same tools as PDFs and notes kept for each slide. Text, bullets, Arabic, pictures, all 187 PowerPoint shapes, tables, SmartArt and backgrounds are drawn; animations and video are not, and a chart with no saved picture shows as a labelled box. The chooser lists PDFs and PowerPoints together |
+| Next | 3D shapes in the Shapes panel (0.6.1) |
+
+![A PowerPoint slide with bullets, a highlighted line and a wavy pen line written on it, and the Slide 2 / 3 button](docs/screenshots/slides.png)
 
 ![A ruler turned on squares paper with a line drawn along it and "14.5 cm" showing, a protractor with an arc, and a compass that has drawn a circle](docs/screenshots/geometry.png)
 
@@ -63,13 +67,19 @@ The full plan, with the reasoning and the decisions, is in [docs/PLAN.md](docs/P
 - **Page background** (3-dot menu): the page colour (+ or the eyedropper for any colour), the paper (plain, lines,
   squares, dots, graph paper, handwriting lines, isometric), its size, and the line colour (*Auto* follows the page).
   Each page keeps its own; a new page takes the one before it, and *Use on every page* gives all pages this one.
-- **PDFs:** open the actions menu (grey bar on the right) and choose *PDF mode*, or *Split screen* to keep the board
-  beside the PDF (drag the bar in the middle to resize). Pick a PDF from the grid or *Open a PDF...*; write on it
+- **PDFs and PowerPoints:** open the actions menu (grey bar on the right) and choose *PDF & PowerPoint*, or *Split
+  screen* to keep the board beside the PDF (drag the bar in the middle to resize). Pick a file from the grid or
+  *Open a file...*; write on it
   with any tool, and scroll with two fingers or the mouse wheel. The page always stays in the middle: it moves only
   up and down, zooms in until it fills the width and out until you see a whole page with a quarter of the ones
   around it. In split screen, each side keeps what was in its middle in the middle. Notes are kept for each PDF. On Android, *Allow*
-  lets Boarded list every PDF on the device. Type in the search box to find a PDF by name. The tools appear once a
-  PDF is open.
+  lets Boarded list every PDF and PowerPoint on the device. Type in the search box to find one by name. The tools
+  appear once a file is open.
+- **PowerPoints** (`.pptx`, also `.ppsx`, `.potx`, `.pptm`) open one slide at a time, fitted to the screen. The
+  **‹ Slide 3 / 20 ›** button, the arrow keys, Page Up/Down, Space and slide clickers turn the slides; tap the number
+  to go to a slide. Each slide keeps its own notes and its own undo. Pinch to zoom into a slide; tap the zoom pill
+  to fit it again. Slides show their finished state (no animations, video or sound). An old `.ppt` file has to be
+  saved as `.pptx` in PowerPoint first, and so does one with a password.
 - **Moving through a PDF:** the **‹ Page 3 / 12 ›** button goes a page back or on; tap the number to type the page
   to go to. Drag the scroll bar on the right to move through the whole PDF (a bubble names the page). Page Up/Down
   and the arrow keys turn pages too, and so do slide clickers.
@@ -156,6 +166,9 @@ See [design/README.md](design/README.md) for what each step does and how it was 
 
 Icons: [Material Symbols](https://fonts.google.com/icons) by Google, Apache License 2.0.
 PDF rendering: [pdfrx](https://pub.dev/packages/pdfrx) (PDFium). SVG: [flutter_svg](https://pub.dev/packages/flutter_svg).
+PowerPoint shapes: the ECMA-376 preset shape definitions as shipped by [Apache POI](https://poi.apache.org/)
+(Apache License 2.0). [Carlito](https://github.com/googlefonts/carlito) (SIL Open Font License) stands in for
+Calibri. Reading `.pptx`: [archive](https://pub.dev/packages/archive) and [xml](https://pub.dev/packages/xml).
 
 ## Virus total
 

@@ -35,6 +35,22 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
+/// Waits (at most 10 s of real time) until the slides are open: reading them
+/// is real work in the background, slower on a busy machine.
+Future<void> untilSlides(WidgetTester tester) async {
+  final clock = Stopwatch()..start();
+  while (find.byType(SlidePane).evaluate().isEmpty) {
+    if (clock.elapsed > const Duration(seconds: 10)) {
+      fail('the slides did not open within 10 s');
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    await tester.pump();
+  }
+  await settle(tester);
+}
+
 Future<Rig> pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const ui.Size(1280, 800);
   tester.view.devicePixelRatio = 1.0;
@@ -128,7 +144,7 @@ void main() {
     await action(tester, 'action-pdf-mode');
     await settle(tester);
     await tester.tap(find.text('lesson.pptx'));
-    await settle(tester);
+    await untilSlides(tester);
     expect(find.byType(SlidePane), findsOneWidget);
     expect(find.text('Slide 1 / 3'), findsOneWidget);
     for (final (k, want) in [
@@ -174,7 +190,7 @@ void main() {
     await action(tester, 'action-split-left');
     await settle(tester);
     await tester.tap(find.text('lesson.pptx'));
-    await settle(tester);
+    await untilSlides(tester);
     final slides = find.byType(SlidePane);
     expect(tester.getRect(slides).left, greaterThan(600));
 
