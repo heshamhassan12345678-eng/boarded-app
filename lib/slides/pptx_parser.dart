@@ -6,6 +6,7 @@ import 'drawingml.dart';
 import 'ooxml.dart';
 import 'pptx_package.dart';
 import 'slide_model.dart';
+import 'text_styles.dart';
 import 'theme.dart';
 
 /// Reads a whole PowerPoint into Boarded's slide model. Pure Dart: it runs in
@@ -86,7 +87,13 @@ class _DeckReader {
       break;
     }
 
-    final tree = _TreeReader(this, layout: layout, master: master);
+    final tree = _TreeReader(
+      this,
+      layout: layout,
+      master: master,
+      fonts: ThemeFonts.of(theme),
+      defaultText: child(root(p.presentationPart), 'defaultTextStyle'),
+    );
     final showMaster = boolAttr(slide, 'showMasterSp', true);
     return SlideModel(
       background: background,
@@ -114,10 +121,20 @@ class _DeckReader {
 /// Reads shape trees, finding what a slide's placeholder takes from its
 /// layout and master.
 class _TreeReader {
-  _TreeReader(this.deck, {required this.layout, required this.master});
+  _TreeReader(
+    this.deck, {
+    required this.layout,
+    required this.master,
+    required this.fonts,
+    required this.defaultText,
+  });
 
   final _DeckReader deck;
   final XmlElement? layout, master;
+  final ThemeFonts fonts;
+
+  /// The presentation's `p:defaultTextStyle`.
+  final XmlElement? defaultText;
 
   List<SlideElement> read(XmlElement? tree, _Level level, DrawingContext ctx) {
     final out = <SlideElement>[];
@@ -156,7 +173,7 @@ class _TreeReader {
     final props = [for (final s in chain) _props(s)];
     final place = props.map((p) => placementOf(child(p, 'xfrm'))).nonNulls;
     if (place.isEmpty) return null;
-    final at = place.first;
+    final where = place.first;
     final style = chain.map((s) => child(s, 'style')).nonNulls.firstOrNull;
     Fill? fill;
     for (final p in props) {
@@ -167,18 +184,51 @@ class _TreeReader {
     for (final p in props.reversed) {
       outline = readOutline(child(p, 'ln'), ctx, outline);
     }
+    final TextSources sources;
+    if (ph == null) {
+      sources = TextSources(
+        lists: [?defaultText],
+        fontRef: child(style, 'fontRef'),
+      );
+    } else {
+      final kind = switch (_masterType(_typeOf(ph, chain))) {
+        'title' => 'titleStyle',
+        'body' => 'bodyStyle',
+        _ => 'otherStyle',
+      };
+      sources = TextSources(
+        bodies: [for (final s in chain.skip(1)) ?child(s, 'txBody')],
+        lists: [
+          ?at(master, ['txStyles', kind]),
+          ?defaultText,
+        ],
+        fontRef: child(style, 'fontRef'),
+      );
+    }
     return ShapeElement(
-      box: at.box,
-      rotation: at.rotation,
-      flipH: at.flipH,
-      flipV: at.flipV,
+      box: where.box,
+      rotation: where.rotation,
+      flipH: where.flipH,
+      flipV: where.flipV,
       geometry:
           props.map(geometryOf).nonNulls.firstOrNull ??
           const PresetGeometry('rect'),
       fill: fill ?? refFill(child(style, 'fillRef'), ctx) ?? const NoFill(),
       outline: outline,
+      text: readText(child(e, 'txBody'), sources, ctx, fonts),
     );
   }
+
+  /// A placeholder's type: its own, else the layout placeholder's it follows.
+  static String _typeOf(XmlElement ph, List<XmlElement> chain) =>
+      attr(ph, 'type') ??
+      chain
+          .skip(1)
+          .map(placeholderOf)
+          .map((p) => attr(p, 'type'))
+          .nonNulls
+          .firstOrNull ??
+      'obj';
 
   static XmlElement? _props(XmlElement shape) => child(shape, 'spPr');
 

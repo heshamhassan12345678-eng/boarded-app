@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Color, Rect, Size;
+import 'dart:ui' show Color, Rect, Size, TextAlign;
 
 // What Boarded reads from a PowerPoint: plain, immutable values (sizes and
 // boxes in EMU, 914400 to the inch), made in a background isolate and sent
@@ -52,11 +52,15 @@ class ShapeElement extends SlideElement {
     required this.geometry,
     this.fill = const NoFill(),
     this.outline,
+    this.text,
   });
 
   final Geometry geometry;
   final Fill fill;
   final Outline? outline;
+
+  /// The text in the shape, if it has any.
+  final TextBody? text;
 }
 
 /// Shapes kept together; [childBox] is the space their own boxes are in,
@@ -275,4 +279,137 @@ class Outline {
     tailSize: tailSize ?? this.tailSize,
     cap: cap ?? this.cap,
   );
+}
+
+// --- Text ----------------------------------------------------------------
+
+enum TextAnchor { top, middle, bottom }
+
+/// How text sits in its shape: insets (EMU: left, top, right, bottom),
+/// anchor, wrapping, and the shrink PowerPoint saved for text that is too
+/// long (font scale, and how much less line spacing).
+class BodyProps {
+  const BodyProps({
+    this.insetsEmu = (91440, 45720, 91440, 45720),
+    this.anchor = TextAnchor.top,
+    this.wrap = true,
+    this.fontScale = 1,
+    this.lineSpaceReduction = 0,
+  });
+
+  final (double, double, double, double) insetsEmu;
+  final TextAnchor anchor;
+  final bool wrap;
+  final double fontScale, lineSpaceReduction;
+}
+
+class TextBody {
+  const TextBody({this.props = const BodyProps(), required this.paragraphs});
+
+  final BodyProps props;
+  final List<TextParagraph> paragraphs;
+}
+
+/// Space as a share of the line ([fraction], 1 = single) or in points.
+sealed class Spacing {
+  const Spacing();
+}
+
+class SpacingPercent extends Spacing {
+  const SpacingPercent(this.fraction);
+  final double fraction;
+}
+
+class SpacingPoints extends Spacing {
+  const SpacingPoints(this.points);
+  final double points;
+}
+
+class TextParagraph {
+  const TextParagraph({
+    this.align = TextAlign.left,
+    this.level = 0,
+    this.marginLeftEmu = 0,
+    this.indentEmu = 0,
+    this.lineSpacing,
+    this.spaceBefore,
+    this.spaceAfter,
+    this.rtl = false,
+    this.bullet,
+    required this.runs,
+    this.endSizePt = 18,
+  });
+
+  final TextAlign align;
+  final int level;
+
+  /// The text starts [marginLeftEmu] in; the first line (and its bullet) at
+  /// [marginLeftEmu] + [indentEmu].
+  final double marginLeftEmu, indentEmu;
+  final Spacing? lineSpacing, spaceBefore, spaceAfter;
+  final bool rtl;
+  final Bullet? bullet;
+
+  /// Runs of text in one style; a line break is a run of "\n".
+  final List<TextRun> runs;
+
+  /// The text size of an empty paragraph (its height).
+  final double endSizePt;
+}
+
+class TextRun {
+  const TextRun({
+    required this.text,
+    this.sizePt = 18,
+    this.bold = false,
+    this.italic = false,
+    this.underline = false,
+    this.strike = false,
+    this.color = const Color(0xFF000000),
+    this.font = 'Calibri',
+    this.complexFont,
+    this.baseline = 0,
+  });
+
+  final String text;
+  final double sizePt;
+  final bool bold, italic, underline, strike;
+  final Color color;
+
+  /// The font for Latin text, and for Arabic and other complex scripts.
+  final String font;
+  final String? complexFont;
+
+  /// Raised (positive) or lowered, as a share of the size (0.3 = superscript).
+  final double baseline;
+}
+
+/// What starts a paragraph of a list.
+sealed class Bullet {
+  const Bullet({this.font, this.color, this.sizePercent = 1});
+
+  final String? font;
+  final Color? color;
+  final double sizePercent;
+}
+
+class CharBullet extends Bullet {
+  const CharBullet(this.char, {super.font, super.color, super.sizePercent});
+  final String char;
+}
+
+/// A numbered list: DrawingML's [scheme] (`arabicPeriod`, `alphaLcParenR`...),
+/// the first number, and this paragraph's [number].
+class NumberBullet extends Bullet {
+  const NumberBullet(
+    this.scheme, {
+    this.startAt = 1,
+    this.number = 1,
+    super.font,
+    super.color,
+    super.sizePercent,
+  });
+
+  final String scheme;
+  final int startAt, number;
 }

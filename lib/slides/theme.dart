@@ -93,6 +93,9 @@ Color? resolveColor(XmlElement e, ColorContext ctx) {
   return _modify(base, e.childElements);
 }
 
+/// The theme colour [name] (`tx1`, `accent2`...) means here.
+Color? schemeColour(String name, ColorContext ctx) => _scheme(name, ctx);
+
 Color? _scheme(String? name, ColorContext ctx) {
   if (name == null) return null;
   if (name == 'phClr') return ctx.placeholder;
