@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 final String? _reference = Platform.environment['SLIDES_REFERENCE'];
 final double _minimum =
-    double.tryParse(Platform.environment['SLIDES_MINIMUM'] ?? '') ?? 0.85;
+    double.tryParse(Platform.environment['SLIDES_MINIMUM'] ?? '') ?? 0.98;
 final String _compare =
     Platform.environment['SLIDES_COMPARE'] ?? 'build/slides-compare';
 
