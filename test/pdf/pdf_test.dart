@@ -238,7 +238,10 @@ void main() {
         expect(find.byType(ZoomPill), findsNothing);
         expect(find.byType(UndoRedoPill), findsNothing);
         // The chooser takes the room the toolbar had.
-        expect(tester.getTopLeft(find.text('Choose a PDF')).dx, lessThan(40));
+        expect(
+          tester.getTopLeft(find.text('Choose a PDF or PowerPoint')).dx,
+          lessThan(40),
+        );
 
         await tester.tap(find.byKey(const ValueKey('pdf-tile-0')));
         await settle(tester);
@@ -306,7 +309,7 @@ void main() {
       expect(find.byType(ZoomPill), findsOneWidget);
       // Under the toolbar: the chooser keeps clear of it.
       expect(
-        tester.getTopLeft(find.text('Choose a PDF')).dx,
+        tester.getTopLeft(find.text('Choose a PDF or PowerPoint')).dx,
         greaterThanOrEqualTo(84),
       );
     });

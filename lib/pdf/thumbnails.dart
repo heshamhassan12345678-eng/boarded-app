@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
-import 'pdf_source.dart';
+import '../document/document_source.dart';
 
 /// First-page pictures for the PDF picker, made one PDF at a time (light on a
 /// small device), the newest request first (the tiles just scrolled into view),
@@ -19,7 +19,7 @@ class ThumbnailQueue {
     this.width = 240,
   });
 
-  final PdfOpener opener;
+  final DocumentOpener opener;
 
   /// Where pictures are kept between visits (null: not kept).
   final Future<Directory?> Function()? folder;

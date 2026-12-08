@@ -192,7 +192,7 @@ boards without 3D shapes still open in 0.4.x; PDF notes follow the same rule.
 
 ## Releases
 
-*Builder's call:* **0.5.0** = the geometry tools; **0.5.1** = 3D shapes (moved to **0.5.2**: 0.5.1 became the owner's 2026-12-08 requests). Two releases so the tools
+*Builder's call:* **0.5.0** = the geometry tools; **0.5.1** = 3D shapes (moved to **0.6.1**: 0.5.1 became the owner's 2026-12-08 requests, 0.6.0 PowerPoint). Two releases so the tools
 can be tried on the tablet sooner. PowerPoint moves to a later number.
 
 ## Left to the builder

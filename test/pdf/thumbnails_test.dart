@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:boarded/pdf/pdf_source.dart';
+import 'package:boarded/document/document_source.dart';
 import 'package:boarded/pdf/thumbnails.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,7 +12,7 @@ class Opener {
   final List<String> opened = [];
   int open = 0, mostOpen = 0;
 
-  Future<PdfSource> call(String path) async {
+  Future<DocumentSource> call(String path) async {
     opened.add(path);
     open++;
     mostOpen = math.max(mostOpen, open);

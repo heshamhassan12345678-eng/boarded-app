@@ -28,7 +28,6 @@ import '../pdf/thumbnails.dart';
 import '../pdf/pdf_pane.dart';
 import '../pdf/pdf_picker.dart';
 import '../pdf/pdf_session.dart';
-import '../pdf/pdf_source.dart';
 import '../storage/settings_store.dart';
 import '../drawing/selection.dart';
 import '../storage/board_store.dart';
@@ -47,6 +46,11 @@ import 'actions_menu.dart';
 import 'background_panel.dart';
 import 'board_document.dart';
 import 'page_switcher.dart';
+import '../document/document_source.dart';
+import '../document/open_document.dart';
+import '../slides/pptx_package.dart';
+import '../slides/slide_pane.dart';
+import '../slides/slide_session.dart';
 
 /// The main board (concept: "First: Main Board").
 class BoardScreen extends StatefulWidget {
@@ -84,7 +88,7 @@ class BoardScreen extends StatefulWidget {
 
   /// PDF mode: where PDFs are found, how they are opened, where notes on them go.
   final PdfLibrary? pdfLibrary;
-  final PdfOpener? pdfOpener;
+  final DocumentOpener? pdfOpener;
   final PdfNotesStore? pdfNotes;
 
   /// The dice and the name picker; a new random one by default.
@@ -131,7 +135,7 @@ class _BoardScreenState extends State<BoardScreen> {
   double _split = 0.5;
 
   /// The open PDF (null: the picker shows).
-  PdfSession? _pdf;
+  OpenDocument? _pdf;
   final _pdfSelection = Selection();
   final _pdfEdits = EditRequests();
 
@@ -142,10 +146,13 @@ class _BoardScreenState extends State<BoardScreen> {
   late final PdfLibrary _pdfLibrary =
       widget.pdfLibrary ?? DevicePdfLibrary(_settings);
   late final PdfNotesStore _pdfNotes = widget.pdfNotes ?? FilePdfNotesStore();
-  PdfOpener get _pdfOpener => widget.pdfOpener ?? openPdfFile;
+  DocumentOpener get _pdfOpener => widget.pdfOpener ?? openDocument;
 
   /// The open PDF's pane (to turn its pages from the keyboard).
   final GlobalKey<PdfPaneState> _pdfPane = GlobalKey();
+
+  /// The open PowerPoint's pane (to turn its slides from the keyboard).
+  final GlobalKey<SlidePaneState> _slidePane = GlobalKey();
 
   /// The PDF picker's first-page pictures, one PDF at a time, kept on disk.
   late final ThumbnailQueue _thumbnails = ThumbnailQueue(
@@ -174,41 +181,68 @@ class _BoardScreenState extends State<BoardScreen> {
   /// How much memory PDF pages may use on this device (read when the board opens).
   PdfBudget _pdfBudget = PdfBudget.unknown;
 
+  /// Opens a PDF or a PowerPoint (an old .ppt only gets told what to do).
   Future<void> _openPdf(String path) async {
+    final kind = documentKindOf(path);
     try {
-      final session = await PdfSession.open(
-        path,
-        opener: _pdfOpener,
-        notes: _pdfNotes,
-        budget: _pdfBudget,
-      );
+      if (kind == DocumentKind.oldPowerPoint) {
+        throw const OldPowerPointException();
+      }
+      final OpenDocument session = kind == DocumentKind.slides
+          ? await SlideSession.open(
+              path,
+              opener: _pdfOpener,
+              notes: _pdfNotes,
+              budget: _pdfBudget,
+            )
+          : await PdfSession.open(
+              path,
+              opener: _pdfOpener,
+              notes: _pdfNotes,
+              budget: _pdfBudget,
+            );
       await _pdfLibrary.remember(path);
       if (!mounted) {
         await session.close();
         return;
       }
-      if (!session.restoredView) PdfPane.fitWidth(session, _pdfRect.width);
+      if (session is PdfSession && !session.restoredView) {
+        PdfPane.fitWidth(session, _pdfRect.width);
+      }
       final old = _pdf;
+      old?.pageChanges.removeListener(_pageChanged);
+      session.pageChanges.addListener(_pageChanged);
       setState(() {
         _pdf = session;
         _pdfActive = true;
       });
       await old?.close();
     } catch (e) {
-      debugPrint('Boarded: could not open the PDF ($e).');
+      debugPrint('Boarded: could not open $path ($e).');
       if (!mounted) return;
+      final message = switch (e) {
+        OldPowerPointException(:final message) => message,
+        SlideFileException(:final message) => message,
+        _ when kind == DocumentKind.slides =>
+          'That PowerPoint could not be opened.',
+        _ => 'That PDF could not be opened.',
+      };
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('That PDF could not be opened.')),
-        );
+        ..showSnackBar(SnackBar(content: Text(message)));
     }
+  }
+
+  /// A PowerPoint turned to another slide: its notes are now in front.
+  void _pageChanged() {
+    if (mounted) setState(() {});
   }
 
   /// Saves the notes and goes back to the picker.
   Future<void> _closePdf() async {
     final old = _pdf;
     if (old == null) return;
+    old.pageChanges.removeListener(_pageChanged);
     setState(() {
       _pdf = null;
       _pdfActive = false;
@@ -233,35 +267,37 @@ class _BoardScreenState extends State<BoardScreen> {
       key: 'action-split-left',
       icon: 'split',
       title: 'Split screen: board on the left',
-      subtitle: 'A PDF on the right',
+      subtitle: 'A PDF or PowerPoint on the right',
       onTap: () => _setMode(_Mode.split, boardLeft: true),
     );
     final splitRight = BoardAction(
       key: 'action-split-right',
       icon: 'split',
       title: 'Split screen: board on the right',
-      subtitle: 'A PDF on the left',
+      subtitle: 'A PDF or PowerPoint on the left',
       onTap: () => _setMode(_Mode.split, boardLeft: false),
     );
     final board = BoardAction(
       key: 'action-board',
       icon: 'board',
       title: _mode == _Mode.split ? 'Board only' : 'Back to the board',
-      subtitle: 'The PDF notes are kept',
+      subtitle: 'Notes on PDFs and slides are kept',
       onTap: () => _setMode(_Mode.board),
     );
     final pdfMode = BoardAction(
       key: 'action-pdf-mode',
       icon: 'pdf',
-      title: _mode == _Mode.split ? 'PDF only' : 'PDF mode',
-      subtitle: 'Open a PDF and write on it',
+      title: _mode == _Mode.split
+          ? 'PDF & PowerPoint only'
+          : 'PDF & PowerPoint',
+      subtitle: 'Open a PDF or slides and write on them',
       onTap: () => _setMode(_Mode.pdf),
     );
     final other = BoardAction(
       key: 'action-pdf-other',
       icon: 'folder',
-      title: 'Another PDF',
-      subtitle: 'Back to the PDF picker',
+      title: 'Another file',
+      subtitle: 'Back to the PDF & PowerPoint picker',
       onTap: () {
         _scaffold.currentState?.closeEndDrawer();
         _closePanels();
@@ -636,12 +672,10 @@ class _BoardScreenState extends State<BoardScreen> {
   /// opened again in the same session finds them where they were.
   final Map<String, GeometryTools> _pdfGeometry = {};
 
-  GeometryTools _pdfGeometryOf(PdfSession session) =>
+  GeometryTools _pdfGeometryOf(OpenDocument session) =>
       _pdfGeometry[session.id] ??= GeometryTools(
-        unitsPerCm: pdfUnitsPerCm(
-          session.source.pageSizes,
-          session.layout.pageWidth,
-        ),
+        // PDF pages and slides both lie 1000 units wide.
+        unitsPerCm: pdfUnitsPerCm(session.source.pageSizes, 1000),
       );
 
   /// The tools of the side touched last.
@@ -655,6 +689,16 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   void _undo() => _content.undo();
+
+  static final Map<LogicalKeyboardKey, int> _slideKeys = {
+    LogicalKeyboardKey.pageDown: 1,
+    LogicalKeyboardKey.arrowDown: 1,
+    LogicalKeyboardKey.arrowRight: 1,
+    LogicalKeyboardKey.space: 1,
+    LogicalKeyboardKey.pageUp: -1,
+    LogicalKeyboardKey.arrowUp: -1,
+    LogicalKeyboardKey.arrowLeft: -1,
+  };
 
   static final Map<LogicalKeyboardKey, int> _pageKeys = {
     LogicalKeyboardKey.pageDown: 1,
@@ -693,6 +737,10 @@ class _BoardScreenState extends State<BoardScreen> {
         (key == LogicalKeyboardKey.delete ||
             key == LogicalKeyboardKey.backspace)) {
       action = _deleteSelection;
+    } else if (!command && _onPdf && _pdf is SlideSession) {
+      // Arrows, Page Up/Down and Space (and slide clickers) turn the slides.
+      final by = _slideKeys[key];
+      if (by != null) action = () => _slidePane.currentState?.turnSlide(by);
     } else if (!command && _onPdf && _pageKeys.containsKey(key)) {
       // Page keys (and slide clickers, which send them) turn the PDF's pages.
       action = () => _pdfPane.currentState?.turnPage(_pageKeys[key]!);
@@ -714,7 +762,12 @@ class _BoardScreenState extends State<BoardScreen> {
   Future<void> _clearAll(PageContent content) async {
     _closePanels();
     final pdf = _onPdf && identical(content, _pdf?.content);
-    if (!await confirmClearAll(context, pdf: pdf) || !mounted) return;
+    final what = !pdf
+        ? 'Delete everything on this page?'
+        : _pdf is SlideSession
+        ? 'Delete all notes on this slide?'
+        : 'Delete all notes on this PDF?';
+    if (!await confirmClearAll(context, question: what) || !mounted) return;
     (pdf ? _pdfSelection : _selection).clear();
     content.clear();
   }
@@ -776,9 +829,22 @@ class _BoardScreenState extends State<BoardScreen> {
         onClose: _mode == _Mode.pdf ? () => _setMode(_Mode.board) : null,
       );
     }
+    if (session is SlideSession) {
+      return SlidePane(
+        key: _slidePane,
+        session: session,
+        tools: _tools,
+        selection: _pdfSelection,
+        edits: _pdfEdits,
+        images: _images,
+        onTouched: () => _touched(pdf: true),
+        besidePills: _pdfRect.left < 1 && _pdfRect.width < 560,
+        geometry: _pdfGeometryOf(session),
+      );
+    }
     return PdfPane(
       key: _pdfPane,
-      session: session,
+      session: session as PdfSession,
       tools: _tools,
       selection: _pdfSelection,
       edits: _pdfEdits,
@@ -869,9 +935,11 @@ class _BoardScreenState extends State<BoardScreen> {
                   listenable: view,
                   builder: (context, _) => ZoomPill(
                     zoom: view.scale,
-                    onReset: () => _onPdf
-                        ? PdfPane.fitWidth(_pdf!, _pdfRect.width)
-                        : view.resetZoom(_boardRect.size.center(Offset.zero)),
+                    onReset: () => switch (_onPdf ? _pdf : null) {
+                      final SlideSession s => s.fit(),
+                      final PdfSession s => PdfPane.fitWidth(s, _pdfRect.width),
+                      _ => view.resetZoom(_boardRect.size.center(Offset.zero)),
+                    },
                   ),
                 ),
                 const SizedBox(width: 10),

@@ -3,16 +3,26 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../drawing/drawing_surface.dart';
+import 'pdf_pages.dart';
 import 'pdf_session.dart';
 
-/// A PDF's pages under the notes: white pages with a soft edge, each drawn as
-/// sharp as the zoom needs (a placeholder while it is drawn).
-class PdfBackground extends ChangeNotifier implements SurfaceBackground {
-  PdfBackground(this.session) {
-    session.pages.addListener(notifyListeners);
+/// A document's pages under the notes: white pages with a soft edge, each
+/// drawn as sharp as the zoom needs (a placeholder while it is drawn). Which
+/// pages lie where is [placed]'s: all of a PDF's pages one under the other,
+/// or just the slide in front.
+class DocumentPagesBackground extends ChangeNotifier
+    implements SurfaceBackground {
+  DocumentPagesBackground(this.pages, this.placed, {this.gap = 0}) {
+    pages.addListener(notifyListeners);
   }
 
-  final PdfSession session;
+  final PdfPageImages pages;
+
+  /// The pages near [visible] (page units), each with where it lies.
+  final Iterable<(int, Rect)> Function(Rect visible) placed;
+
+  /// How far around what is visible pages are drawn.
+  final double gap;
 
   /// Between and around the pages the eyedropper finds white, as on a page.
   @override
@@ -35,13 +45,11 @@ class PdfBackground extends ChangeNotifier implements SurfaceBackground {
       ..strokeWidth = 1 / pixelsPerUnit.clamp(0.1, 100);
     final white = Paint()..color = const Color(0xFFFFFFFF);
     final smooth = Paint()..filterQuality = FilterQuality.medium;
-    final layout = session.layout, pages = session.pages;
     pages.beginFrame();
     int? first, last;
-    for (final i in layout.visible(visible.inflate(layout.gap))) {
+    for (final (i, rect) in placed(visible.inflate(gap))) {
       first ??= i;
       last = i;
-      final rect = layout.pages[i];
       canvas.drawRect(rect, white);
       final pixels = rect.width * pixelsPerUnit;
       final image = pages.imageFor(i, pixels);
@@ -90,7 +98,20 @@ class PdfBackground extends ChangeNotifier implements SurfaceBackground {
 
   @override
   void dispose() {
-    session.pages.removeListener(notifyListeners);
+    pages.removeListener(notifyListeners);
     super.dispose();
   }
+}
+
+/// A PDF's pages, one under the other.
+class PdfBackground extends DocumentPagesBackground {
+  PdfBackground(PdfSession session)
+    : super(
+        session.pages,
+        (visible) => [
+          for (final i in session.layout.visible(visible))
+            (i, session.layout.pages[i]),
+        ],
+        gap: session.layout.gap,
+      );
 }

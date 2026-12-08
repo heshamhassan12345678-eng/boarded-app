@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+
 import '../board/board_document.dart';
 import '../drawing/items.dart';
 import '../drawing/page_content.dart';
@@ -9,11 +11,12 @@ import 'device_memory.dart';
 import 'pdf_layout.dart';
 import 'pdf_notes_store.dart';
 import 'pdf_pages.dart';
-import 'pdf_source.dart';
+import '../document/document_source.dart';
+import '../document/open_document.dart';
 
 /// One open PDF: its pages, and the notes written on it, saved a second after each
 /// change and when it is closed (one notes file per PDF).
-class PdfSession {
+class PdfSession implements OpenDocument {
   PdfSession._({
     required this.path,
     required this.id,
@@ -35,7 +38,7 @@ class PdfSession {
 
   static Future<PdfSession> open(
     String path, {
-    required PdfOpener opener,
+    required DocumentOpener opener,
     required PdfNotesStore notes,
     PdfBudget budget = PdfBudget.unknown,
   }) async {
@@ -83,15 +86,22 @@ class PdfSession {
 
   static const String format = 'boarded-pdf-notes';
 
+  @override
   final String path;
+  @override
   final String id;
-  final PdfSource source;
+  @override
+  final DocumentSource source;
   final PdfLayout layout;
+  @override
   final PdfPageImages pages;
+  @override
   final PageContent content;
+  @override
   final ZoomPan viewport;
 
   /// The view was saved last time (otherwise the pane fits the page width).
+  @override
   final bool restoredView;
 
   final PdfNotesStore _notes;
@@ -99,6 +109,11 @@ class PdfSession {
   bool _dirty = false;
   Timer? _timer;
 
+  /// A PDF's notes are one page: they never change places.
+  @override
+  Listenable get pageChanges => const _Never();
+
+  @override
   String get name {
     final slash = path.replaceAll('\\', '/').lastIndexOf('/');
     return path.substring(slash + 1);
@@ -131,6 +146,7 @@ class PdfSession {
   };
 
   /// Saves now if anything was written (a PDF never written on gets no file).
+  @override
   Future<void> flush() async {
     _timer?.cancel();
     _timer = null;
@@ -141,6 +157,7 @@ class PdfSession {
   }
 
   /// Saves (with the view, so it reopens where it was left) and lets go.
+  @override
   Future<void> close() async {
     content.removeListener(_changed);
     if (_hadNotes || _dirty || content.items.isNotEmpty) {
@@ -152,4 +169,14 @@ class PdfSession {
     viewport.dispose();
     await source.dispose();
   }
+}
+
+class _Never implements Listenable {
+  const _Never();
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
 }
