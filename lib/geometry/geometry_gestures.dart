@@ -81,8 +81,12 @@ GeometryHit? hitTest(
   for (final t in g.tools.reversed) {
     if (t.kind == GeometryKind.compass) {
       final parts = compassParts(t, g.unitsPerCm);
-      bool near(Offset p) => (view.toScreen(p) - screen).distance <= 24;
-      if (near(parts.pencil)) return const CompassOpenHit();
+      double gap(Offset p) => (view.toScreen(p) - screen).distance;
+      bool near(Offset p) => gap(p) <= 24;
+      // Closed up, the pencil is right beside the needle: the nearer wins.
+      if (near(parts.pencil) && gap(parts.pencil) < gap(parts.needle)) {
+        return const CompassOpenHit();
+      }
       if (near(parts.handle)) return const CompassTurnHit();
     }
     if (mayDraw) {

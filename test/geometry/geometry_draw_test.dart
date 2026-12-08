@@ -156,19 +156,21 @@ void main() {
     expectPoint(s.points.last, const Offset(450, 234.5));
   });
 
-  testWidgets('a pen starting by the × at the end draws, it does not '
+  testWidgets('a pen starting at the end by the × draws, it does not '
       'take the ruler away', (tester) async {
-    // Its right end (x = 150 + 620 = 770) on the 800 px screen.
-    final r = GeometryRig()..place(GeometryKind.ruler, const Offset(150, 300));
+    // Its right end (x = 120 + 620 = 740), the × just past it.
+    final r = GeometryRig()..place(GeometryKind.ruler, const Offset(120, 300));
     await r.pump(tester);
     final x = closeButtonAt(r.of(GeometryKind.ruler), 40, r.viewport);
-    expect(x.dx, lessThan(780));
-    // Just above the top edge, right beside the ×, drawing right to left.
-    final start = Offset(x.dx, 236 - 4);
+    expect(x.dx, closeTo(762, 1e-9));
+    expect(x.dy, closeTo(300, 1e-9));
+    // Just above the top edge at its very end, drawing right to left.
+    const start = Offset(739, 236 - 4);
     await pen(tester, [start, start - const Offset(200, 0)]);
     expect(r.geometry.of(GeometryKind.ruler), isNotNull);
     final s = r.content.items.single as Stroke;
-    expectPoint(s.points.last, Offset(x.dx - 200, 234.5));
+    expectPoint(s.points.first, const Offset(739, 234.5));
+    expectPoint(s.points.last, const Offset(539, 234.5));
   });
 
   testWidgets('a tap near an edge adds nothing', (tester) async {

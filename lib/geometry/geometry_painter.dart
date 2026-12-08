@@ -21,11 +21,12 @@ int visibleTickStep(double screenPxPerStep) => screenPxPerStep >= 3
     ? 5
     : 10;
 
-/// Where the × of tool [t] is (surface coordinates): at a fixed place inside
-/// it, well away from its drawing edges (so a pen starting beside an edge
-/// never lands on it): the middle of the ruler's right end, just inside a set
-/// square's right angle, inside the protractor's right side. The compass's is
-/// beside its handle, clear of the handle's grip.
+/// Where the × of tool [t] is (surface coordinates): hanging just outside a
+/// corner where no edge draws, a fixed number of screen pixels out, so at any
+/// zoom it covers none of the tool's marks and a pen beside an edge never lands
+/// on it: past the ruler's right end, outside a set square's right angle,
+/// below the protractor's right end. The compass's is beside its handle, clear
+/// of the handle's grip.
 Offset closeButtonAt(GeometryTool t, double unitsPerCm, ZoomPan view) {
   if (t.kind == GeometryKind.compass) {
     final parts = compassParts(t, unitsPerCm);
@@ -34,16 +35,32 @@ Offset closeButtonAt(GeometryTool t, double unitsPerCm, ZoomPan view) {
     final d = along.distance == 0 ? const Offset(1, 0) : along / along.distance;
     return handle + d * 48;
   }
-  return view.toScreen(toPage(t, _closeAt(t.kind), unitsPerCm));
+  final (corner, out) = _closeAt(t.kind);
+  return view.toScreen(toPage(t, corner, unitsPerCm)) + turnToPage(t, out);
 }
 
-/// Where the × sits on [kind], in its centimetres.
-Offset _closeAt(GeometryKind kind) => switch (kind) {
-  GeometryKind.ruler => const Offset(rulerLength / 2 - 1, 0),
-  GeometryKind.setSquare45 || GeometryKind.setSquare60 =>
-    (edgesOf(kind).first as StraightEdge).a + const Offset(1.4, -1.4),
-  GeometryKind.protractor => const Offset(4.5, -0.9),
-  GeometryKind.compass => Offset.zero,
+/// How far the ×'s middle is from its corner, in screen px: its tap area
+/// (radius [closeButtonSize] / 2 + 4) stays clear of the drawing edges'
+/// zones, which reach only as far as the edges' ends.
+const double _straightOut = 22, _diagonalOut = 30 * math.sqrt1_2;
+
+/// Where the × hangs on [kind]: a corner (in its centimetres), then the way
+/// out from it to the ×'s middle (screen px, in the tool's directions).
+(Offset, Offset) _closeAt(GeometryKind kind) => switch (kind) {
+  GeometryKind.ruler => (
+    const Offset(rulerLength / 2 + rulerEndMargin, 0),
+    const Offset(_straightOut, 0),
+  ),
+  // The right angle; its legs run right and up, so out is left and down.
+  GeometryKind.setSquare45 || GeometryKind.setSquare60 => (
+    (edgesOf(kind).first as StraightEdge).a,
+    const Offset(-_diagonalOut, _diagonalOut),
+  ),
+  GeometryKind.protractor => (
+    const Offset(protractorRadius, protractorStrip),
+    const Offset(_diagonalOut, _diagonalOut),
+  ),
+  GeometryKind.compass => (Offset.zero, Offset.zero),
 };
 
 /// The tool whose × is under [screen] (surface coordinates), the top one first.

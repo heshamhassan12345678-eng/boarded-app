@@ -394,6 +394,13 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     }
     final touch = _isTouch(e.kind);
     final tool = widget.tools.tool;
+    // Something chosen with the select tool, lying under a tool: inside its
+    // frame (and on its resize handle) the selection moves, not the tool.
+    if (tool == Tool.select &&
+        _hold == null &&
+        _onSelection(e.localPosition) != null) {
+      return false;
+    }
     final mayDraw =
         (tool == Tool.pen || tool == Tool.marker) &&
         e.kind != PointerDeviceKind.invertedStylus &&
@@ -575,15 +582,23 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     ).inflate(6);
   }
 
+  /// The part of the selection's frame under [screen], if any.
+  _SelectionPart? _onSelection(Offset screen) {
+    final box = _selectionBox;
+    if (box == null) return null;
+    if ((screen - box.bottomRight).distance <= 22) return _SelectionPart.resize;
+    return box.contains(screen) ? _SelectionPart.frame : null;
+  }
+
   _Action _selectAction(Offset screen) {
     if (_styleOpen) setState(() => _styleOpen = false);
     final page = _view.toPage(screen);
-    final box = _selectionBox;
-    if (box != null) {
-      if ((screen - box.bottomRight).distance <= 22) {
+    switch (_onSelection(screen)) {
+      case _SelectionPart.resize:
         return _TransformAction(this, page, resize: true);
-      }
-      if (box.contains(screen)) return _TransformAction(this, page);
+      case _SelectionPart.frame:
+        return _TransformAction(this, page);
+      case null:
     }
     // Not a change to the current selection: an unused lasso cut goes back first.
     _selection.settleCut();
@@ -1030,6 +1045,9 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
 // ---------------------------------------------------------------------------
 // What a pointer is doing.
+
+/// The selection frame's parts a pointer can take hold of.
+enum _SelectionPart { frame, resize }
 
 abstract class _Action {
   void start(Offset screen, double pressure) {}
