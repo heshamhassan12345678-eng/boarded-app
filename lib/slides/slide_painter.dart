@@ -100,8 +100,65 @@ class _Painter {
     }
   }
 
+  /// A table in its box: cells filled, then their borders, then their text.
   void _table(TableElement t, double px) {
-    // Task 8.
+    final xs = [0.0], ys = [0.0];
+    for (final w in t.columnsEmu) {
+      xs.add(xs.last + w);
+    }
+    for (final h in t.rowsEmu) {
+      ys.add(ys.last + h);
+    }
+    Rect rectOf(TableCell cell) {
+      int clampTo(int i, List<double> edges) => i.clamp(0, edges.length - 1);
+      return Rect.fromLTRB(
+        xs[clampTo(cell.column, xs)],
+        ys[clampTo(cell.row, ys)],
+        xs[clampTo(cell.column + cell.columnSpan, xs)],
+        ys[clampTo(cell.row + cell.rowSpan, ys)],
+      );
+    }
+
+    for (final cell in t.cells) {
+      final r = rectOf(cell);
+      fill(cell.fill, Path()..addRect(r), r, PathFill.norm);
+    }
+    for (final cell in t.cells) {
+      final r = rectOf(cell);
+      for (final (side, from, to) in [
+        (cell.left, r.topLeft, r.bottomLeft),
+        (cell.right, r.topRight, r.bottomRight),
+        (cell.top, r.topLeft, r.topRight),
+        (cell.bottom, r.bottomLeft, r.bottomRight),
+      ]) {
+        if (side == null) continue;
+        stroke(
+          side,
+          Path()
+            ..moveTo(from.dx, from.dy)
+            ..lineTo(to.dx, to.dy),
+          px,
+        );
+      }
+    }
+    for (final cell in t.cells) {
+      final text = cell.text;
+      if (text == null) continue;
+      paintText(
+        c,
+        TextBody(
+          props: BodyProps(
+            insetsEmu: cell.insetsEmu,
+            anchor: cell.anchor,
+            fontScale: text.props.fontScale,
+          ),
+          paragraphs: text.paragraphs,
+        ),
+        rectOf(cell),
+        px,
+        fonts,
+      );
+    }
   }
 
   void _picture(PictureElement e, Size size, double px) {
