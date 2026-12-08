@@ -6,7 +6,7 @@ import 'package:boarded/geometry/geometry_tool.dart';
 import 'package:boarded/tools/tool.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Color;
+import 'package:material_ui/material_ui.dart' show Color, MaterialApp, SizedBox;
 
 import 'geometry_rig.dart';
 
@@ -315,5 +315,23 @@ void main() {
       await pen(tester, [mark(120), mark(100), mark(120)]);
       expect(r.content.items, isEmpty);
     });
+  });
+
+  testWidgets('the length disappears when the page goes away mid-line', (
+    tester,
+  ) async {
+    final r = ruler();
+    await r.pump(tester);
+    final g = await tester.startGesture(
+      const Offset(300, 230),
+      kind: PointerDeviceKind.stylus,
+    );
+    await g.moveTo(const Offset(400, 230));
+    await tester.pump();
+    expect(r.geometry.feedback?.label, isNotNull, reason: 'shown while drawing');
+    // Another page (its own surface) replaces this one before the pen lifts.
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    expect(r.geometry.feedback, isNull);
+    await g.up();
   });
 }

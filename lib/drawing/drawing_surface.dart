@@ -163,6 +163,11 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
   @override
   void dispose() {
+    // A line along a tool, or a tool being moved, ends with its page: its
+    // length or angle label must not stay behind on that page's tools.
+    _hold?.cancel();
+    _hold = null;
+    _cancelAction();
     widget.content.removeListener(_contentChanged);
     widget.viewport.removeListener(_snapshot.viewChanged);
     widget.viewport.removeListener(_paperViewChanged);
