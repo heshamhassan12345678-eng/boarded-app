@@ -31,6 +31,14 @@ class PageContent extends ChangeNotifier {
     _record(before);
   }
 
+  /// Removes everything on the page, as one undo step.
+  void clear() {
+    if (_items.isEmpty) return;
+    final before = _items;
+    _set(const []);
+    _record(before);
+  }
+
   /// Shows [items] while a gesture (an eraser drag) is still going: no history yet.
   void preview(List<BoardItem> items) {
     if (identical(items, _items)) return;

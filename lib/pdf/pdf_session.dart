@@ -42,6 +42,7 @@ class PdfSession {
     final id = await pdfFingerprint(path);
     final source = await opener(path);
     List<BoardItem> items = const [];
+    final limits = PdfViewLimits(PdfLayout(source.pageSizes));
     ZoomPan? view;
     Map<String, dynamic>? saved;
     try {
@@ -54,6 +55,7 @@ class PdfSession {
         final v = saved['view'];
         if (v is Map && v['scale'] is num && v['x'] is num && v['y'] is num) {
           view = ZoomPan(
+            limits: limits,
             scale: (v['scale'] as num).toDouble(),
             offset: Offset(
               (v['x'] as num).toDouble(),
@@ -71,7 +73,7 @@ class PdfSession {
       id: id,
       source: source,
       content: PageContent(items),
-      viewport: view ?? ZoomPan(),
+      viewport: view ?? ZoomPan(limits: limits),
       restoredView: view != null,
       notes: notes,
       hadNotes: saved != null,

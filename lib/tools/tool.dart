@@ -8,6 +8,7 @@ import 'palette.dart';
 /// The tools on the left toolbar, top to bottom as in the concept.
 enum Tool {
   select('Select'),
+  hand('Hand'),
   pen('Pen'),
   marker('Marker'),
   eraser('Eraser'),

@@ -423,4 +423,51 @@ void main() {
     await tester.pump();
     expect(r.content.items, isEmpty);
   });
+
+  testWidgets('the hand moves the board with one finger and draws nothing', (
+    tester,
+  ) async {
+    final r = await pumpSurface(tester);
+    r.tools.choose(Tool.hand);
+    await drag(tester, const [Offset(300, 300), Offset(360, 340)]);
+    expect(r.viewport.offset, const Offset(60, 40));
+    expect(r.content.items, isEmpty);
+  });
+
+  testWidgets('a narrower pane keeps what was in the middle in the middle', (
+    tester,
+  ) async {
+    final r = Rig();
+    Future<void> pumpWidth(double width) => tester.pumpWidget(
+      MaterialApp(
+        home: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              width: width,
+              height: 600,
+              child: DrawingSurface(
+                content: r.content,
+                viewport: r.viewport,
+                tools: r.tools,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpWidth(800);
+    final middle = r.viewport.toPage(const Offset(400, 300));
+    // (the pane keeps its height: the middle stays in the middle)
+    var heard = 0;
+    r.viewport.addListener(() => heard++);
+    await pumpWidth(400);
+    await tester.pump();
+    expect(r.viewport.toScreen(middle), const Offset(200, 300));
+    expect(heard, 1, reason: 'the painters hear of the new view');
+  });
 }

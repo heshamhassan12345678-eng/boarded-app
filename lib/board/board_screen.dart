@@ -618,6 +618,7 @@ class _BoardScreenState extends State<BoardScreen> {
       tools: _activeGeometry,
       onToggle: _toggleGeometry,
     ),
+    Tool.hand => null,
     Tool.more => MorePanel(
       onOpen: _openMoreTool,
       onExit: isDesktop ? _exit : null,
@@ -707,6 +708,16 @@ class _BoardScreenState extends State<BoardScreen> {
     const Offset(24, 24) / _viewport.scale,
   );
   void _redo() => _content.redo();
+
+  /// Asks, then deletes everything on [content] (the side touched last) as one
+  /// undo step.
+  Future<void> _clearAll(PageContent content) async {
+    _closePanels();
+    final pdf = _onPdf && identical(content, _pdf?.content);
+    if (!await confirmClearAll(context, pdf: pdf) || !mounted) return;
+    (pdf ? _pdfSelection : _selection).clear();
+    content.clear();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -869,6 +880,9 @@ class _BoardScreenState extends State<BoardScreen> {
                   builder: (context, _) => UndoRedoPill(
                     onUndo: content.canUndo ? content.undo : null,
                     onRedo: content.canRedo ? content.redo : null,
+                    onClearAll: content.items.isEmpty
+                        ? null
+                        : () => _clearAll(content),
                   ),
                 ),
               ],

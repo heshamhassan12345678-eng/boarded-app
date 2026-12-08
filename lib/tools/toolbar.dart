@@ -10,8 +10,8 @@ import 'tool_tint.dart';
 /// select, hand | pen, marker, eraser, ruler | text, shapes, arrow | more.
 ///
 /// The pen, marker, eraser and ruler are pictures that run off the toolbar's
-/// left edge. The chosen one grows a little; the pen and marker also take
-/// their colour (concept: "it becomes a bit bigger and gets the chosen colour").
+/// left edge. The chosen one grows a little; the pen and marker always show
+/// their chosen colour.
 class Toolbar extends StatelessWidget {
   const Toolbar({
     super.key,
@@ -36,6 +36,10 @@ class Toolbar extends StatelessWidget {
   static const double width = 52;
   static const double chosenScale = 1.18;
 
+  /// The select arrow is drawn a fifth bigger than the other icons: at 24 px
+  /// it looked small next to the hand and the tool pictures.
+  static const double selectIconSize = 24 * 1.2;
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -52,7 +56,8 @@ class Toolbar extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _iconTool(Tool.select, 'select'),
+                _iconTool(Tool.select, 'select', size: selectIconSize),
+                _iconTool(Tool.hand, 'hand'),
                 const _Rule(),
                 _artTool(
                   Tool.pen,
@@ -82,7 +87,7 @@ class Toolbar extends StatelessWidget {
     );
   }
 
-  Widget _iconTool(Tool tool, String icon) {
+  Widget _iconTool(Tool tool, String icon, {double size = 24}) {
     final chosen = tools.tool == tool;
     return _anchored(
       tool,
@@ -104,6 +109,7 @@ class Toolbar extends StatelessWidget {
               child: Center(
                 child: SymbolIcon(
                   icon,
+                  size: size,
                   color: chosen ? BoardedColors.accent : BoardedColors.onPanel,
                 ),
               ),
@@ -135,7 +141,8 @@ class Toolbar extends StatelessWidget {
               child: SvgPicture(
                 SvgAssetLoader(
                   'assets/tools/$art.svg',
-                  colorMapper: chosen ? tint : null,
+                  // The pen and marker show their colour chosen or not.
+                  colorMapper: tint,
                 ),
                 width: 40,
               ),

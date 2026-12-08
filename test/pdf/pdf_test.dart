@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:boarded/pdf/pdf_pane.dart';
 import 'package:boarded/app.dart';
 import 'package:boarded/board/board_document.dart';
 import 'package:boarded/drawing/items.dart';
@@ -361,6 +362,27 @@ void main() {
         );
         await tester.pump();
         expect(tester.getRect(pane).left, closeTo(before - 120, 2));
+        await tester.pump();
+        // The PDF stays centred in its part, and fits it at most.
+        final view = tester
+            .widget<PdfPane>(find.byType(PdfPane))
+            .session
+            .viewport;
+        final width = tester.getRect(pane).width;
+        expect(view.scale, lessThanOrEqualTo(width / 1000 + 1e-9));
+        expect(view.offset.dx, closeTo((width - 1000 * view.scale) / 2, 0.5));
+
+        // The hand moves the PDF only up and down.
+        await tester.tap(find.byKey(const ValueKey('tool-hand')));
+        await tester.pump();
+        final was = view.offset;
+        await tester.dragFrom(
+          tester.getRect(pane).center,
+          const Offset(80, 50),
+        );
+        await tester.pump();
+        expect(view.offset.dx, closeTo(was.dx, 0.5));
+        expect(view.offset.dy, closeTo(was.dy + 50, 1));
 
         await action(tester, 'action-split-swap');
         expect(tester.getRect(pane).left, lessThan(100));

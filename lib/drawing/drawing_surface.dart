@@ -525,10 +525,8 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
       ),
       Tool.select => _selectAction(e.localPosition),
       Tool.text => _TextTapAction(this, e.localPosition),
-      _ => _PanAction(
-        this,
-        e.localPosition,
-      ), // tools still to come move the board
+      // The hand (and a tool that only opens a panel) moves the board.
+      _ => _PanAction(this, e.localPosition),
     };
     _begin(e.pointer, action);
     action.start(e.localPosition, _pressure(e));
@@ -956,7 +954,22 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     },
   );
 
-  Widget _surface() => Listener(
+  /// The view learns the pane's size as it is laid out: what was in the middle
+  /// stays there when the pane changes size (split screen, a turned tablet),
+  /// and a PDF stays centred. Listeners hear of it once the frame is done.
+  Widget _surface() => LayoutBuilder(
+    builder: (context, box) {
+      final view = _view;
+      if (view.resize(box.biggest)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && identical(view, _view)) view.announce();
+        });
+      }
+      return _pointerArea();
+    },
+  );
+
+  Widget _pointerArea() => Listener(
     behavior: HitTestBehavior.opaque,
     onPointerDown: _down,
     onPointerMove: _move,

@@ -3,6 +3,7 @@ import 'dart:ui' show Offset, Rect;
 
 import 'geometry.dart';
 import 'items.dart';
+import 'lasso_cut.dart';
 
 // The three erasers from the concept. Each returns the new item list, or the very
 // same list when nothing changed, so a gesture can tell whether it did anything.
@@ -27,27 +28,22 @@ List<BoardItem> eraseWhole(
   return out ?? items;
 }
 
-/// Lasso eraser: removes items with at least [share] of themselves inside the loop.
+/// Lasso eraser: erases what lies inside the loop, exactly as the select
+/// tool's lasso would choose it ([cutWithLoop]): lines and shapes crossing the
+/// loop keep their outside part; text, notes and pictures go when at least
+/// [share] of them is inside. The very same list when nothing is inside.
 List<BoardItem> eraseInside(
   List<BoardItem> items,
   List<Offset> lasso, {
   double share = 0.6,
 }) {
-  if (lasso.length < 3) return items;
-  var box = Rect.fromPoints(lasso.first, lasso.first);
-  for (final p in lasso) {
-    box = box.expandToInclude(Rect.fromPoints(p, p));
-  }
-  List<BoardItem>? out;
-  for (var i = 0; i < items.length; i++) {
-    final s = items[i];
-    if (box.overlaps(s.bounds) && s.shareInside(lasso) >= share) {
-      out ??= items.sublist(0, i);
-    } else {
-      out?.add(s);
-    }
-  }
-  return out ?? items;
+  final cut = cutWithLoop(items, lasso, share: share);
+  if (cut.chosen.isEmpty) return items;
+  final gone = Set<BoardItem>.identity()..addAll(cut.chosen);
+  return [
+    for (final item in cut.items)
+      if (!gone.contains(item)) item,
+  ];
 }
 
 /// Pixel eraser: rubs out what is drawn (pen and highlighter lines, shapes,

@@ -5,6 +5,7 @@ import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/storage/settings_store.dart';
 import 'package:boarded/tools/tool.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -395,5 +396,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(overlayOn(), isFalse);
     expect(settings.values['showSpeed'], isFalse);
+  });
+
+  testWidgets('delete everything asks first, and undo brings it back', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(enabled(tester, 'clear-all'), isFalse, reason: 'empty page');
+    await drawLine(tester);
+    await drawLine(tester, y: 400);
+    expect(enabled(tester, 'clear-all'), isTrue);
+
+    await tester.tap(find.byKey(const ValueKey('clear-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete everything on this page?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('clear-all-cancel')));
+    await tester.pumpAndSettle();
+    expect(enabled(tester, 'clear-all'), isTrue, reason: 'Cancel keeps it');
+
+    await tester.tap(find.byKey(const ValueKey('clear-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('clear-all-confirm')));
+    await tester.pumpAndSettle();
+    expect(enabled(tester, 'clear-all'), isFalse, reason: 'all gone');
+
+    await tester.tap(find.byKey(const ValueKey('undo')));
+    await tester.pump();
+    expect(enabled(tester, 'clear-all'), isTrue, reason: 'one undo: both back');
+    await tester.tap(find.byKey(const ValueKey('undo')));
+    await tester.pump();
+    expect(enabled(tester, 'clear-all'), isTrue, reason: 'still one line');
+  });
+
+  testWidgets('the toolbar: a hand under select; a bigger select arrow', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final select = find.byKey(const ValueKey('tool-select'));
+    final hand = find.byKey(const ValueKey('tool-hand'));
+    expect(hand, findsOneWidget);
+    expect(tester.getCenter(hand).dy, greaterThan(tester.getCenter(select).dy));
+    final arrow = tester.getSize(
+      find.descendant(of: select, matching: find.byType(SvgPicture)),
+    );
+    final palm = tester.getSize(
+      find.descendant(of: hand, matching: find.byType(SvgPicture)),
+    );
+    expect(arrow.width, closeTo(palm.width * 1.2, 0.01));
+  });
+
+  testWidgets('pen and highlighter keep their colour when not chosen', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('tool-select')));
+    await tester.pump();
+    for (final tool in ['tool-pen', 'tool-marker']) {
+      final picture = tester.widget<SvgPicture>(
+        find.descendant(
+          of: find.byKey(ValueKey(tool)),
+          matching: find.byType(SvgPicture),
+        ),
+      );
+      expect(
+        (picture.bytesLoader as SvgAssetLoader).colorMapper,
+        isNotNull,
+        reason: '$tool is tinted while not chosen',
+      );
+    }
   });
 }

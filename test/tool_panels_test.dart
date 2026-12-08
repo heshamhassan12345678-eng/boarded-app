@@ -208,12 +208,6 @@ Future<void> tapShape(WidgetTester tester, String name) async {
 }
 
 void shapesAndArrows() {
-  testWidgets('the hand tool is gone from the toolbar', (tester) async {
-    await pumpApp(tester);
-    expect(find.byKey(const ValueKey('tool-hand')), findsNothing);
-    expect(find.byKey(const ValueKey('tool-select')), findsOneWidget);
-  });
-
   testWidgets('the shape panel has groups that fold; Basic shapes is open', (
     tester,
   ) async {

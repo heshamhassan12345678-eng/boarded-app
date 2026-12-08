@@ -80,4 +80,14 @@ void main() {
       ..redo();
     expect(n, 3);
   });
+
+  test('clear empties the page in one undo step', () {
+    final c = PageContent([line(1), line(2)]);
+    c.clear();
+    expect(c.items, isEmpty);
+    c.undo();
+    expect(c.items, hasLength(2));
+    final empty = PageContent()..clear();
+    expect(empty.canUndo, isFalse, reason: 'nothing to clear');
+  });
 }

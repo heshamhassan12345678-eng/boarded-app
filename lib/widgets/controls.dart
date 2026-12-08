@@ -106,12 +106,15 @@ class ZoomPill extends StatelessWidget {
   );
 }
 
-/// Bottom left, next to the zoom: undo and redo.
+/// Bottom left, next to the zoom: undo, redo and delete everything.
 class UndoRedoPill extends StatelessWidget {
-  const UndoRedoPill({super.key, this.onUndo, this.onRedo});
+  const UndoRedoPill({super.key, this.onUndo, this.onRedo, this.onClearAll});
 
   final VoidCallback? onUndo;
   final VoidCallback? onRedo;
+
+  /// Asks, then deletes everything on the page (null: the page is empty).
+  final VoidCallback? onClearAll;
 
   @override
   Widget build(BuildContext context) => Pill(
@@ -130,7 +133,46 @@ class UndoRedoPill extends StatelessWidget {
           tooltip: 'Redo',
           onPressed: onRedo,
         ),
+        PillButton(
+          key: const ValueKey('clear-all'),
+          icon: 'delete',
+          tooltip: 'Delete everything',
+          onPressed: onClearAll,
+        ),
       ],
     ),
   );
+}
+
+/// Asks before everything on the page (or every note on the PDF, when [pdf])
+/// is deleted. True when the answer is yes.
+Future<bool> confirmClearAll(BuildContext context, {bool pdf = false}) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      key: const ValueKey('clear-all-dialog'),
+      title: Text(
+        pdf
+            ? 'Delete all notes on this PDF?'
+            : 'Delete everything on this page?',
+      ),
+      content: const Text('Undo brings it back.'),
+      actions: [
+        TextButton(
+          key: const ValueKey('clear-all-cancel'),
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('clear-all-confirm'),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFD93025),
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Delete everything'),
+        ),
+      ],
+    ),
+  );
+  return yes ?? false;
 }

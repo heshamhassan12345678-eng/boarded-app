@@ -58,15 +58,24 @@ void main() {
       Offset(60, 30),
       Offset(-5, 30),
     ];
-    test('removes strokes mostly inside the loop', () {
-      final items = [hline(10, x1: 50), hline(80), hline(20, x0: 0, x1: 70)];
+    test('removes strokes inside the loop, keeps those outside', () {
+      final items = [hline(10, x1: 50), hline(80)];
       final out = eraseInside(items, lasso);
-      // the first is inside, the second outside; the third has 60 of its 70 px inside (86%)
       expect(out.map((s) => (s as Stroke).points.first.dy), [80]);
     });
 
-    test('keeps strokes that only cross the loop', () {
+    test('like the select lasso: a crossing stroke loses only its inside', () {
       final items = [hline(10, x0: 40, x1: 200)];
+      final out = eraseInside(items, lasso);
+      expect(out, hasLength(1));
+      final left = (out.single as Stroke).points;
+      expect(left.first.dx, closeTo(60, 1), reason: 'cut at the loop');
+      expect(left.last.dx, 200);
+      expect(left.every((p) => p.dx >= 59), isTrue);
+    });
+
+    test('nothing inside the loop: the very same list', () {
+      final items = [hline(80)];
       expect(identical(eraseInside(items, lasso), items), isTrue);
     });
   });
