@@ -104,19 +104,20 @@ class PptxPackage {
     final name = part.substring(slash + 1);
     final doc = xml('${folder}_rels/$name.rels');
     if (doc == null) return const {};
-    return {
-      for (final r in childrenNamed(doc.rootElement, 'Relationship'))
-        ?attr(r, 'Id'): () {
-          final target = attr(r, 'Target') ?? '';
-          final external = attr(r, 'TargetMode') == 'External';
-          return PptxRel(
-            id,
-            attr(r, 'Type') ?? '',
-            external ? target : resolvePart(folder, target),
-            external: external,
-          );
-        }(),
-    };
+    final out = <String, PptxRel>{};
+    for (final r in childrenNamed(doc.rootElement, 'Relationship')) {
+      final id = attr(r, 'Id');
+      if (id == null) continue;
+      final target = attr(r, 'Target') ?? '';
+      final external = attr(r, 'TargetMode') == 'External';
+      out[id] = PptxRel(
+        id,
+        attr(r, 'Type') ?? '',
+        external ? target : resolvePart(folder, target),
+        external: external,
+      );
+    }
+    return out;
   });
 
   /// The part [rel] of [part] points to, if it is in the package.
