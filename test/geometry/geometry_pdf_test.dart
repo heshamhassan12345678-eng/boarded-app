@@ -116,6 +116,8 @@ void main() {
     final g = pdf.geometry!;
     expect(g.unitsPerCm, closeTo(47.24, 0.01));
     final ruler = g.of(GeometryKind.ruler)!;
+    // The ruler is a tool of its own: the pen again, to draw along it.
+    await tapKey(tester, 'tool-pen');
     // Along its top edge, 10 px outside, from 4 cm left of its middle.
     final origin = tester.getTopLeft(pdfSurface);
     Offset screen(Offset local) =>

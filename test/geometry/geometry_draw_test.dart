@@ -328,7 +328,11 @@ void main() {
     );
     await g.moveTo(const Offset(400, 230));
     await tester.pump();
-    expect(r.geometry.feedback?.label, isNotNull, reason: 'shown while drawing');
+    expect(
+      r.geometry.feedback?.label,
+      isNotNull,
+      reason: 'shown while drawing',
+    );
     // Another page (its own surface) replaces this one before the pen lifts.
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     expect(r.geometry.feedback, isNull);

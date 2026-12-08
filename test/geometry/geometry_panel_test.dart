@@ -30,13 +30,13 @@ ToolController toolsOf(WidgetTester tester) =>
     tester.widget<Toolbar>(find.byType(Toolbar)).tools;
 
 void main() {
-  testWidgets('the ruler button opens the panel and the pen stays chosen', (
+  testWidgets('the ruler is a tool of its own: chosen, the pen is not', (
     tester,
   ) async {
     await pumpApp(tester);
     await tapKey(tester, 'tool-ruler');
     expect(find.byKey(const ValueKey('panel-ruler')), findsOneWidget);
-    expect(toolsOf(tester).tool, Tool.pen);
+    expect(toolsOf(tester).tool, Tool.ruler);
     expect(tester.widget<Toolbar>(find.byType(Toolbar)).openPanel, Tool.ruler);
     for (final kind in GeometryKind.values) {
       expect(find.byKey(ValueKey('geometry-${kind.name}')), findsOneWidget);
@@ -44,6 +44,11 @@ void main() {
     }
     await tapKey(tester, 'tool-ruler');
     expect(find.byKey(const ValueKey('panel-ruler')), findsNothing);
+    expect(toolsOf(tester).tool, Tool.ruler, reason: 'still the ruler');
+    // The pen again: only the pen is chosen, the ruler's panel stays shut.
+    await tapKey(tester, 'tool-pen');
+    expect(toolsOf(tester).tool, Tool.pen);
+    expect(tester.widget<Toolbar>(find.byType(Toolbar)).openPanel, isNull);
   });
 
   testWidgets('a tool is laid in the middle of the page, and taken away', (

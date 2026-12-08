@@ -468,6 +468,7 @@ class _BoardScreenState extends State<BoardScreen> {
     Tool.eraser,
     Tool.arrow,
     Tool.shapes,
+    Tool.ruler,
   };
 
   /// Exit (computers): save, then quit.
@@ -587,11 +588,6 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   void _toolTapped(Tool tool) {
-    if (tool == Tool.ruler) {
-      // The geometry tools: the pen stays chosen, ready to draw along them.
-      setState(() => _panel = _panel == Tool.ruler ? null : Tool.ruler);
-      return;
-    }
     if (tool == Tool.more) {
       // A menu, not a drawing tool: the chosen tool stays.
       setState(() => _panel = _panel == Tool.more ? null : Tool.more);
@@ -602,8 +598,11 @@ class _BoardScreenState extends State<BoardScreen> {
       return;
     }
     _tools.choose(tool);
-    // The shapes tool needs a shape: its grid opens straight away.
-    setState(() => _panel = tool == Tool.shapes ? Tool.shapes : null);
+    // The shapes tool needs a shape, the ruler a geometry tool: their panels
+    // open straight away.
+    setState(
+      () => _panel = tool == Tool.shapes || tool == Tool.ruler ? tool : null,
+    );
     if (!tool.ready) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
