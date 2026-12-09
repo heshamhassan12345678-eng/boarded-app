@@ -51,6 +51,7 @@ class DrawingSurface extends StatefulWidget {
     this.edits,
     this.background,
     this.geometry,
+    this.onTap,
   });
 
   final PageContent content;
@@ -74,6 +75,14 @@ class DrawingSurface extends StatefulWidget {
 
   /// The geometry tools lying on this page (ruler, protractor...), if any.
   final GeometryTools? geometry;
+
+  /// A quick tap (one pointer, down and up within [tapTime] without moving):
+  /// the page may use it (turn a slide, follow a link). True when it did; the
+  /// tool then does nothing with it (no dot from the pen).
+  final bool Function(Offset screen)? onTap;
+
+  /// Longer than this, a touch is not a tap.
+  static const Duration tapTime = Duration(milliseconds: 400);
 
   @override
   State<DrawingSurface> createState() => _DrawingSurfaceState();
@@ -319,8 +328,29 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     return ((e.pressure - e.pressureMin) / range).clamp(0.0, 1.0);
   }
 
+  // A pointer that may turn out to be a tap (see DrawingSurface.onTap).
+  int? _tapPointer;
+  Offset _tapStart = Offset.zero;
+  Duration _tapStamp = Duration.zero;
+
   void _down(PointerDownEvent e) {
     widget.onTouched?.call();
+    // Only a pointer that goes down alone can be a tap; a second one down
+    // (a pinch) means the first was not one either.
+    _tapPointer =
+        widget.onTap != null &&
+            _touches.isEmpty &&
+            _actionPointer == null &&
+            _hold == null &&
+            _editing == null &&
+            widget.tools.eyedropper == null &&
+            e.kind != PointerDeviceKind.invertedStylus &&
+            (e.kind != PointerDeviceKind.mouse ||
+                e.buttons & kPrimaryButton != 0)
+        ? e.pointer
+        : null;
+    _tapStart = e.localPosition;
+    _tapStamp = e.timeStamp;
     final eyedropper = widget.tools.eyedropper;
     if (eyedropper != null) {
       _pickColour(e.localPosition, eyedropper);
@@ -338,6 +368,7 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
     }
     final geometry = widget.geometry;
     if (geometry != null && !geometry.isEmpty && _geometryDown(e, geometry)) {
+      _tapPointer = null; // the geometry tools have it
       return;
     }
     switch (e.kind) {
@@ -627,6 +658,11 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
   }
 
   void _move(PointerMoveEvent e) {
+    if (e.pointer == _tapPointer &&
+        (e.localPosition - _tapStart).distance >
+            (_isTouch(e.kind) ? kTouchSlop : kTouchSlop / 2)) {
+      _tapPointer = null; // it moved: a line, not a tap
+    }
     final hold = _hold;
     if (hold != null && hold.has(e.pointer)) {
       hold.move(e.pointer, e.localPosition);
@@ -645,6 +681,18 @@ class _DrawingSurfaceState extends State<DrawingSurface> {
 
   void _up(PointerEvent e, {required bool cancelled}) {
     if (e.pointer == _stylusDown) _stylusDown = null;
+    if (e.pointer == _tapPointer) {
+      _tapPointer = null;
+      if (!cancelled &&
+          e.timeStamp - _tapStamp <= DrawingSurface.tapTime &&
+          widget.onTap!(e.localPosition)) {
+        // The page used the tap: what the tool began goes.
+        _touches.remove(e.pointer);
+        if (e.pointer == _actionPointer) _cancelAction();
+        if (_touches.isEmpty) _waitForAllUp = false;
+        return;
+      }
+    }
     final hold = _hold;
     if (hold != null && hold.has(e.pointer)) {
       if (hold.removePointer(e.pointer)) {

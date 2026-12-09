@@ -10,6 +10,8 @@ import 'package:boarded/slides/slide_deck.dart';
 import 'package:boarded/slides/slide_pane.dart';
 import 'package:boarded/storage/board_store.dart';
 import 'package:boarded/storage/settings_store.dart';
+import 'package:boarded/tools/tool.dart';
+import 'package:boarded/tools/toolbar.dart';
 import 'package:boarded/widgets/controls.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +145,88 @@ void main() {
     expect(find.text('Worksheet.pdf'), findsNothing);
   });
 
+  testWidgets('hiding the buttons: a clean slide with the pen, taps go on', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await action(tester, 'action-pdf-mode');
+    await settle(tester);
+    await tester.tap(find.text('lesson.pptx'));
+    await untilSlides(tester);
+    final tools = pane(tester).widget.tools..choose(Tool.select);
+    final systemModes = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method.startsWith('SystemChrome.setEnabledSystemUI')) {
+          systemModes.add('${call.arguments}');
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('slides-hide-buttons')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Toolbar), findsNothing);
+    expect(find.byType(UndoRedoPill), findsNothing);
+    expect(find.byKey(const ValueKey('actions-handle')), findsNothing);
+    expect(find.byKey(const ValueKey('pdf-page-next')), findsNothing);
+    expect(find.byKey(const ValueKey('slides-show-buttons')), findsOneWidget);
+    expect(tools.tool, Tool.pen, reason: 'ready to write');
+    // Tests run as Android: the system's own bars go too.
+    expect(systemModes, ['SystemUiMode.immersiveSticky']);
+
+    // A tap anywhere goes to the next slide; a line is written.
+    await tester.tapAt(const ui.Offset(640, 400));
+    await tester.pump();
+    expect(slide(tester), 1);
+    final g = await tester.startGesture(const ui.Offset(500, 400));
+    await g.moveTo(const ui.Offset(600, 420));
+    await g.moveTo(const ui.Offset(700, 400));
+    await g.up();
+    await tester.pump();
+    expect(slide(tester), 1);
+    expect(pane(tester).widget.session.content.items, hasLength(1));
+
+    // Esc brings the buttons back, as it ends a show in PowerPoint.
+    await key(tester, LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(Toolbar), findsOneWidget);
+    expect(find.byKey(const ValueKey('actions-handle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('slides-hide-buttons')), findsOneWidget);
+    expect(systemModes, hasLength(2));
+    expect(systemModes.last, contains('top'), reason: 'the bars come back');
+    // With the buttons, a tap with the pen is a dot again.
+    await tester.tapAt(const ui.Offset(640, 400));
+    await tester.pump();
+    expect(slide(tester), 1);
+
+    // Hidden again, then the faint button shows them.
+    await tester.tap(find.byKey(const ValueKey('slides-hide-buttons')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('slides-show-buttons')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Toolbar), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2)); // notes saved
+  });
+
+  testWidgets('split screen keeps its buttons: no hide button', (tester) async {
+    await pumpApp(tester);
+    await action(tester, 'action-split-left');
+    await settle(tester);
+    await tester.tap(find.text('lesson.pptx'));
+    await untilSlides(tester);
+    expect(find.byKey(const ValueKey('pdf-page-next')), findsOneWidget);
+    expect(find.byKey(const ValueKey('slides-hide-buttons')), findsNothing);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('a PowerPoint opens on slide 1; keys and clickers turn it', (
     tester,
   ) async {
@@ -152,7 +236,8 @@ void main() {
     await tester.tap(find.text('lesson.pptx'));
     await untilSlides(tester);
     expect(find.byType(SlidePane), findsOneWidget);
-    expect(find.text('Slide 1 / 3'), findsOneWidget);
+    expect(slide(tester), 0);
+    expect(find.byKey(const ValueKey('pdf-page-next')), findsOneWidget);
     expect(find.byType(ZoomPill), findsNothing, reason: 'slides do not zoom');
     for (final (k, want) in [
       (LogicalKeyboardKey.pageDown, 1),

@@ -330,5 +330,6 @@ TextRun _run(
     font: latin,
     complexFont: typeface('cs') ?? fonts.minorComplex,
     baseline: (int.tryParse(a('baseline') ?? '') ?? 0) / 100000,
+    link: ctx.readLink(child(rPr, 'hlinkClick')),
   );
 }

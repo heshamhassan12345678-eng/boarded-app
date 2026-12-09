@@ -14,7 +14,10 @@ class DrawingContext {
     required this.formats,
     required this.keepImage,
     this.groupFill,
+    this.readLink = _noLink,
   });
+
+  static SlideLink? _noLink(XmlElement? click) => null;
 
   final ColorContext colours;
 
@@ -27,15 +30,20 @@ class DrawingContext {
   /// What `a:grpFill` means here: the fill of the group around.
   final Fill? groupFill;
 
+  /// What an `a:hlinkClick` of the part being read does, if Boarded can do it.
+  final SlideLink? Function(XmlElement? click) readLink;
+
   DrawingContext copyWith({
     ColorContext? colours,
     Fill? groupFill,
     String? Function(String? rel)? keepImage,
+    SlideLink? Function(XmlElement? click)? readLink,
   }) => DrawingContext(
     colours: colours ?? this.colours,
     formats: formats,
     keepImage: keepImage ?? this.keepImage,
     groupFill: groupFill ?? this.groupFill,
+    readLink: readLink ?? this.readLink,
   );
 }
 

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show AppExitResponse, AppExitType;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -278,6 +279,7 @@ class _BoardScreenState extends State<BoardScreen> {
   Future<void> _closePdf() async {
     final old = _pdf;
     if (old == null) return;
+    _setClean(false);
     old.pageChanges.removeListener(_pageChanged);
     setState(() {
       _pdf = null;
@@ -286,8 +288,39 @@ class _BoardScreenState extends State<BoardScreen> {
     await old.close();
   }
 
+  /// The clean slide show: every button hidden (but the one that brings them
+  /// back), the pen chosen; a tap on the slide goes to the next one. Only
+  /// for slides filling the screen.
+  bool _clean = false;
+
+  bool get _cleanNow => _clean && _mode == _Mode.pdf && _pdf is SlideSession;
+
+  void _setClean(bool on) {
+    if (_clean == on) return;
+    widget.health?.event('slides buttons ${on ? 'hidden' : 'shown'}');
+    if (on) {
+      _tools.choose(Tool.pen); // in the colour and size used last
+      _pdfSelection.clear();
+    }
+    setState(() {
+      _clean = on;
+      _panel = null;
+      _backgroundOpen = false;
+    });
+    // On phones and tablets the system's own bars go too (a swipe from the
+    // edge brings them back for a moment).
+    if (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      SystemChrome.setEnabledSystemUIMode(
+        on ? SystemUiMode.immersiveSticky : SystemUiMode.manual,
+        overlays: on ? null : SystemUiOverlay.values,
+      );
+    }
+  }
+
   void _setMode(_Mode mode, {bool? boardLeft}) {
     _scaffold.currentState?.closeEndDrawer();
+    _setClean(false);
     widget.health?.event(
       'mode ${mode.name}'
       '${mode == _Mode.split ? ' board ${(boardLeft ?? _boardLeft) ? 'left' : 'right'}' : ''}',
@@ -892,7 +925,9 @@ class _BoardScreenState extends State<BoardScreen> {
     final command = keys.isControlPressed || keys.isMetaPressed;
     final key = event.logicalKey;
     void Function()? action;
-    if (command && key == LogicalKeyboardKey.keyZ) {
+    if (_cleanNow && key == LogicalKeyboardKey.escape) {
+      action = () => _setClean(false); // Esc ends the show, as in PowerPoint
+    } else if (command && key == LogicalKeyboardKey.keyZ) {
       action = keys.isShiftPressed ? _redo : _undo;
     } else if (keys.isControlPressed && key == LogicalKeyboardKey.keyY) {
       action = _redo;
@@ -1005,6 +1040,10 @@ class _BoardScreenState extends State<BoardScreen> {
         onTouched: () => _touched(pdf: true),
         besidePills: _pdfRect.left < 1 && _pdfRect.width < 560,
         geometry: _pdfGeometryOf(session),
+        clean: _cleanNow,
+        // Split screen keeps its buttons: the board beside needs them.
+        onToggleClean: _mode == _Mode.pdf ? () => _setClean(!_clean) : null,
+        onEndShow: () => _setClean(false),
       );
     }
     return PdfPane(
@@ -1070,9 +1109,11 @@ class _BoardScreenState extends State<BoardScreen> {
     final panes = _panes(size);
     final content = _content, view = _viewport;
     final boardShown = _mode != _Mode.pdf;
+    final clean = _cleanNow;
     // PDF mode before a PDF is chosen: nothing to draw on, so no tools (they
-    // come with the PDF). Split screen keeps them for the board.
-    final toolsShown = boardShown || _pdf != null;
+    // come with the PDF). Split screen keeps them for the board. The clean
+    // slide show hides them all.
+    final toolsShown = (boardShown || _pdf != null) && !clean;
     return Stack(
       children: [
         Positioned.fill(child: panes),
@@ -1135,16 +1176,17 @@ class _BoardScreenState extends State<BoardScreen> {
             bottom: 12,
             child: PageSwitcher(document: _document),
           ),
-        Positioned(
-          right: 0,
-          top: 0,
-          bottom: 0,
-          child: Center(
-            child: ActionsHandle(
-              onOpen: () => _scaffold.currentState!.openEndDrawer(),
+        if (!clean)
+          Positioned(
+            right: 0,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: ActionsHandle(
+                onOpen: () => _scaffold.currentState!.openEndDrawer(),
+              ),
             ),
           ),
-        ),
         for (final MapEntry(key: tool, value: at) in _windows.entries)
           Positioned(
             key: ValueKey('window-${tool.name}'),

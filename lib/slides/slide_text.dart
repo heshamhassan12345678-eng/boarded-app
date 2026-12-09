@@ -27,6 +27,67 @@ class FontChoice {
 /// Draws [body] in [box] (slide units), where one unit is [px] device pixels.
 /// Text is laid out in device pixels, so it is sharp at any zoom.
 void paintText(Canvas c, TextBody body, Rect box, double px, FontChoice fonts) {
+  final laid = _layoutBody(body, box, px, fonts);
+  if (laid == null) return;
+  c
+    ..save()
+    ..translate(laid.inner.left, laid.inner.top)
+    ..scale(1 / px);
+  for (final (item, y) in laid.paragraphs) {
+    item.paint(c, y);
+  }
+  c.restore();
+}
+
+/// Where the linked text of [body] lies when drawn in [box] (EMU): a box
+/// round each line of each linked run, with its link.
+List<(Rect, SlideLink)> linkBoxes(
+  TextBody body,
+  Rect box,
+  FontChoice fonts, {
+  double px = 1 / 9525, // about 96 pixels to the inch
+}) {
+  final out = <(Rect, SlideLink)>[];
+  if (!body.paragraphs.any((p) => p.runs.any((r) => r.link != null))) {
+    return out;
+  }
+  final laid = _layoutBody(body, box, px, fonts);
+  if (laid == null) return out;
+  for (final (i, (item, y)) in laid.paragraphs.indexed) {
+    final text = item.text;
+    if (text == null) continue;
+    var start = 0;
+    for (final run in body.paragraphs[i].runs) {
+      final end = start + run.text.length;
+      final link = run.link;
+      if (link != null && end > start) {
+        for (final b in text.getBoxesForRange(start, end)) {
+          out.add((
+            Rect.fromLTRB(
+              laid.inner.left + (item.x + b.left) / px,
+              laid.inner.top + (y + b.top) / px,
+              laid.inner.left + (item.x + b.right) / px,
+              laid.inner.top + (y + b.bottom) / px,
+            ),
+            link,
+          ));
+        }
+      }
+      start = end;
+    }
+  }
+  return out;
+}
+
+/// [body]'s paragraphs laid out for [box] (EMU) at [px] device pixels per
+/// EMU: each with where it starts down the text area (device px), and the
+/// text area itself (EMU). Null when the box has no room.
+({Rect inner, List<(_Laid, double)> paragraphs})? _layoutBody(
+  TextBody body,
+  Rect box,
+  double px,
+  FontChoice fonts,
+) {
   final p = body.props;
   final (l, t, r, b) = p.insetsEmu;
   final inner = Rect.fromLTRB(
@@ -35,7 +96,7 @@ void paintText(Canvas c, TextBody body, Rect box, double px, FontChoice fonts) {
     box.right - r,
     box.bottom - b,
   );
-  if (inner.width <= 0) return;
+  if (inner.width <= 0) return null;
   final width = inner.width * px;
   final laid = <_Laid>[];
   var total = 0.0;
@@ -50,16 +111,13 @@ void paintText(Canvas c, TextBody body, Rect box, double px, FontChoice fonts) {
     TextAnchor.middle => (room - total) / 2,
     TextAnchor.bottom => room - total,
   };
-  c
-    ..save()
-    ..translate(inner.left, inner.top)
-    ..scale(1 / px);
+  final placed = <(_Laid, double)>[];
   for (final item in laid) {
     y += item.before;
-    item.paint(c, y);
+    placed.add((item, y));
     y += item.height + item.after;
   }
-  c.restore();
+  return (inner: inner, paragraphs: placed);
 }
 
 /// One paragraph laid out: its text, its bullet, the space around it.

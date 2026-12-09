@@ -35,11 +35,56 @@ sealed class SlideElement {
     this.rotation = 0,
     this.flipH = false,
     this.flipV = false,
+    this.link,
   });
 
   final Rect box;
   final double rotation;
   final bool flipH, flipV;
+
+  /// What clicking it does in a slide show (an action button, a link).
+  final SlideLink? link;
+}
+
+/// What clicking a shape or a piece of text does in a slide show.
+sealed class SlideLink {
+  const SlideLink();
+}
+
+/// PowerPoint's own jumps.
+enum SlideJump { next, previous, first, last, lastViewed, end }
+
+class JumpLink extends SlideLink {
+  const JumpLink(this.jump);
+  final SlideJump jump;
+
+  @override
+  bool operator ==(Object other) => other is JumpLink && other.jump == jump;
+  @override
+  int get hashCode => jump.hashCode;
+}
+
+/// To slide [index] (from 0, among the slides shown).
+class SlideIndexLink extends SlideLink {
+  const SlideIndexLink(this.index);
+  final int index;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SlideIndexLink && other.index == index;
+  @override
+  int get hashCode => index.hashCode;
+}
+
+/// A web page or an e-mail address.
+class WebLink extends SlideLink {
+  const WebLink(this.url);
+  final String url;
+
+  @override
+  bool operator ==(Object other) => other is WebLink && other.url == url;
+  @override
+  int get hashCode => url.hashCode;
 }
 
 /// A shape: its outline, how it is filled and stroked.
@@ -49,6 +94,7 @@ class ShapeElement extends SlideElement {
     super.rotation,
     super.flipH,
     super.flipV,
+    super.link,
     required this.geometry,
     this.fill = const NoFill(),
     this.outline,
@@ -71,6 +117,7 @@ class GroupElement extends SlideElement {
     super.rotation,
     super.flipH,
     super.flipV,
+    super.link,
     required this.childBox,
     required this.children,
   });
@@ -87,6 +134,7 @@ class PictureElement extends SlideElement {
     super.rotation,
     super.flipH,
     super.flipV,
+    super.link,
     required this.image,
     this.crop,
     this.geometry = const PresetGeometry('rect'),
@@ -438,6 +486,7 @@ class TextRun {
     this.font = 'Calibri',
     this.complexFont,
     this.baseline = 0,
+    this.link,
   });
 
   final String text;
@@ -451,6 +500,9 @@ class TextRun {
 
   /// Raised (positive) or lowered, as a share of the size (0.3 = superscript).
   final double baseline;
+
+  /// What clicking this text does in a slide show.
+  final SlideLink? link;
 }
 
 /// What starts a paragraph of a list.

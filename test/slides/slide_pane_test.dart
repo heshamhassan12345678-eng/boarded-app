@@ -71,13 +71,14 @@ void main() {
     tester,
   ) async {
     final r = await rig(tester);
-    expect(find.text('Slide 1 / 3'), findsOneWidget);
+    // Only the arrows: no slide number.
+    expect(find.textContaining('Slide'), findsNothing);
+    expect(find.byKey(const ValueKey('pdf-page')), findsNothing);
     await drawLine(tester);
     expect(r.session.content.items, hasLength(1));
 
     await tester.tap(find.byKey(const ValueKey('pdf-page-next')));
     await tester.pumpAndSettle();
-    expect(find.text('Slide 2 / 3'), findsOneWidget);
     expect(r.session.current, 1);
     expect(r.session.content.items, isEmpty, reason: 'its own, empty notes');
 
@@ -87,16 +88,24 @@ void main() {
     await tester.pump(const Duration(seconds: 2)); // the notes are saved
   });
 
-  testWidgets('tapping the number goes to a slide', (tester) async {
+  testWidgets('the arrows stop at the first and the last slide', (
+    tester,
+  ) async {
     final r = await rig(tester);
-    await tester.tap(find.byKey(const ValueKey('pdf-page')));
+    IconButton button(String key) => tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(button('pdf-page-prev').onPressed, isNull);
+    expect(button('pdf-page-next').onPressed, isNotNull);
+    r.session.goTo(2);
     await tester.pumpAndSettle();
-    expect(find.text('Go to slide'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('pdf-goto-field')), '3');
-    await tester.tap(find.byKey(const ValueKey('pdf-goto-go')));
-    await tester.pumpAndSettle();
-    expect(r.session.current, 2);
-    expect(find.text('Slide 3 / 3'), findsOneWidget);
+    expect(button('pdf-page-next').onPressed, isNull);
+    expect(button('pdf-page-prev').onPressed, isNotNull);
+    // No hide button where the pane does not offer it.
+    expect(find.byKey(const ValueKey('slides-hide-buttons')), findsNothing);
     await tester.pump(const Duration(seconds: 2));
   });
 

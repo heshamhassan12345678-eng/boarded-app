@@ -140,11 +140,16 @@ class SlideSession extends ChangeNotifier implements OpenDocument {
   @override
   Listenable get pageChanges => this;
 
+  /// The slide shown before this one (PowerPoint's "last slide viewed").
+  int? get lastViewed => _lastViewed;
+  int? _lastViewed;
+
   /// Shows slide [index] (kept within the deck), fitted.
   void goTo(int index) {
     if (_slides.isEmpty) return;
     final next = index.clamp(0, _slides.length - 1);
     if (next == _current) return;
+    _lastViewed = _current;
     _current = next;
     fit();
     notifyListeners();

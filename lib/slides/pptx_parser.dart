@@ -16,21 +16,80 @@ import 'theme.dart';
 /// PowerPoints; anything inside that cannot be read is left out or marked.
 Deck parsePptx(Uint8List bytes) {
   final p = PptxPackage.read(bytes);
-  final reader = _DeckReader(p);
+  final parts = slideParts(p);
+  final reader = _DeckReader(p, {
+    for (final (i, part) in parts.indexed) part: i,
+  });
   return Deck(
     size: slideSizeEmu(p),
-    slides: [for (final part in slideParts(p)) reader.slide(part)],
+    slides: [for (final part in parts) reader.slide(part)],
     images: reader.images,
   );
+}
+
+/// What the `a:hlinkClick` [click] of [owner] does, if Boarded can do it:
+/// PowerPoint's jumps (next, previous, first, last, last viewed, end of the
+/// show), a jump to one of the slides shown ([slideIndex]: part to index), or
+/// a web page or e-mail address. Macros, programs, sounds, other files and
+/// other presentations do nothing in Boarded.
+SlideLink? readSlideLink(
+  PptxPackage p,
+  String owner,
+  XmlElement? click,
+  Map<String, int> slideIndex,
+) {
+  if (click == null) return null;
+  final action = attr(click, 'action') ?? '';
+  final rel = relAttr(click, 'id');
+  if (action.startsWith('ppaction://hlinkshowjump')) {
+    final jump = Uri.tryParse(action)?.queryParameters['jump'];
+    return switch (jump) {
+      'nextslide' => const JumpLink(SlideJump.next),
+      'previousslide' => const JumpLink(SlideJump.previous),
+      'firstslide' => const JumpLink(SlideJump.first),
+      'lastslide' => const JumpLink(SlideJump.last),
+      'lastslideviewed' => const JumpLink(SlideJump.lastViewed),
+      'endshow' => const JumpLink(SlideJump.end),
+      _ => null,
+    };
+  }
+  if (action == 'ppaction://hlinksldjump') {
+    final index = slideIndex[p.target(owner, rel)];
+    return index == null ? null : SlideIndexLink(index);
+  }
+  if (action.isEmpty && rel != null && rel.isNotEmpty) {
+    final r = p.rels(owner)[rel];
+    if (r == null || !r.external) return null;
+    final scheme = Uri.tryParse(r.target)?.scheme.toLowerCase();
+    if (scheme == 'http' || scheme == 'https' || scheme == 'mailto') {
+      return WebLink(r.target);
+    }
+  }
+  return null;
+}
+
+/// A shape's own `a:hlinkClick` (in its `p:cNvPr`), if any.
+XmlElement? clickOf(XmlElement shape) {
+  for (final nv in ['nvSpPr', 'nvPicPr', 'nvGrpSpPr', 'nvCxnSpPr']) {
+    final click = at(shape, [nv, 'cNvPr', 'hlinkClick']);
+    if (click != null) return click;
+  }
+  return null;
 }
 
 /// Where a shape tree comes from; placeholders are drawn only on slides.
 enum _Level { slide, layout, master }
 
 class _DeckReader {
-  _DeckReader(this.p);
+  _DeckReader(this.p, this.slideIndex);
 
   final PptxPackage p;
+
+  /// The slides shown: part path to index.
+  final Map<String, int> slideIndex;
+
+  SlideLink? link(String owner, XmlElement? click) =>
+      readSlideLink(p, owner, click, slideIndex);
   final Map<String, Uint8List> images = {};
   late final size = slideSizeEmu(p);
 
@@ -83,6 +142,7 @@ class _DeckReader {
       colours: colours,
       formats: formats,
       keepImage: (rel) => keep(owner, rel),
+      readLink: (click) => link(owner, click),
     );
 
     Fill? background;
@@ -198,6 +258,7 @@ class _TreeReader {
       rotation: place.rotation,
       flipH: place.flipH,
       flipV: place.flipV,
+      link: ctx.readLink(clickOf(e)),
       childBox: place.childBox ?? place.box,
       children: children,
     );
@@ -248,6 +309,7 @@ class _TreeReader {
       rotation: where.rotation,
       flipH: where.flipH,
       flipV: where.flipV,
+      link: ctx.readLink(clickOf(e)),
       geometry:
           props.map(geometryOf).nonNulls.firstOrNull ??
           const PresetGeometry('rect'),
@@ -281,6 +343,7 @@ class _TreeReader {
       rotation: place.rotation,
       flipH: place.flipH,
       flipV: place.flipV,
+      link: ctx.readLink(clickOf(e)),
       image: key,
       crop: cropOf(child(blipFill, 'srcRect')),
       geometry: geometryOf(props) ?? const PresetGeometry('rect'),
@@ -357,7 +420,10 @@ class _TreeReader {
     final children = read(
       tree,
       _Level.slide,
-      ctx.copyWith(keepImage: (rel) => deck.keep(drawing, rel)),
+      ctx.copyWith(
+        keepImage: (rel) => deck.keep(drawing, rel),
+        readLink: (click) => deck.link(drawing, click),
+      ),
       drawing,
     );
     if (children.isEmpty) return null;

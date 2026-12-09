@@ -22,7 +22,7 @@ PowerPoint reader.
 | New in 0.6.2 | **Crash report:** Boarded keeps a small log of what it does (memory, speed, errors; never your drawings or files). If it froze, crashed or met an error last time, it offers *Copy crash report* when it opens again; *Crash report* in the actions menu copies it any time. On Android it also says how the system ended the app, and has **Safe graphics**: the older, simpler drawing engine, for boards that freeze |
 | Next | Handwriting that turns into typed text (Text panel, English and Arabic), then fixes in PDF mode, then 3D shapes in the Shapes panel |
 
-![A PowerPoint slide with bullets, a highlighted line and a wavy pen line written on it, and the Slide 2 / 3 button](docs/screenshots/slides.png)
+![A PowerPoint slide with bullets, a highlighted line and a wavy pen line written on it, and the ← → slide buttons with the button that hides every button](docs/screenshots/slides.png)
 
 ![A ruler turned on squares paper with a line drawn along it and "14.5 cm" showing, a protractor with an arc, and a compass that has drawn a circle](docs/screenshots/geometry.png)
 
