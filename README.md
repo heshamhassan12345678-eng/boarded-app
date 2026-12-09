@@ -2,7 +2,7 @@
 
 A school whiteboard that is easy to use, light on resources, and comes with a main board, a PDF viewer and its own
 PowerPoint reader.
-**Early beta (0.6.2).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
+**Early beta (0.6.3).** Runs on Android, iOS/iPadOS, Windows, macOS and Linux, installed by sideloading (no app stores).
 
 ![The board with the 3-dot menu's tools open: calculator, timer, random name, dice, and a sticky note](docs/screenshots/board-tools.png)
 
@@ -20,7 +20,8 @@ PowerPoint reader.
 | New in 0.6.0 | **PowerPoint inside Boarded (experimental):** `.pptx` lessons open in Boarded's own reader (no other app, no internet), one slide at a time with the same tools as PDFs and notes kept for each slide. Text, bullets, Arabic, pictures, all 187 PowerPoint shapes, tables, SmartArt and backgrounds are drawn; animations and video are not, and a chart with no saved picture shows as a labelled box. The chooser lists PDFs and PowerPoints together |
 | Fixed in 0.6.1 | **Slides fill the screen** (or their side in split screen), edge to edge, with no zooming in or out. The **ruler is a tool of its own** like the pen and eraser (tap the pen again to draw along it). The length label goes away with its page. *Board on the right* has its own mirrored icon. The first PowerPoint opened says the reader is experimental |
 | New in 0.6.2 | **Crash report:** Boarded keeps a small log of what it does (memory, speed, errors; never your drawings or files). If it froze, crashed or met an error last time, it offers *Copy crash report* when it opens again; *Crash report* in the actions menu copies it any time. On Android it also says how the system ended the app, and has **Safe graphics**: the older, simpler drawing engine, for boards that freeze |
-| Next | Handwriting that turns into typed text (Text panel, English and Arabic), then fixes in PDF mode, then 3D shapes in the Shapes panel |
+| New in 0.6.3 | **Clean slide show:** beside the slide arrows, one button hides every button (and the system's bars on phones and tablets) and picks the pen: a tap goes to the next slide, a line writes. A faint button at the bottom right, or Esc, brings them back. **A PowerPoint's own buttons and links work:** next, back, first, last, a chosen slide, end show and web links. The slide button is just ← → |
+| Next | PowerPoint text that shrinks to fit its box as in PowerPoint; opening where you left off, and starting again by itself after a freeze; handwriting that turns into typed text (English and Arabic, with Boarded's own reader or Google's); then 3D shapes in the Shapes panel |
 
 ![A PowerPoint slide with bullets, a highlighted line and a wavy pen line written on it, and the ← → slide buttons with the button that hides every button](docs/screenshots/slides.png)
 

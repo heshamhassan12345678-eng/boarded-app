@@ -3,7 +3,7 @@
 > "A school board app that is made to be easy to use, light in resources and has some handy features
 > like a main board and a pdf viewer." Very early beta. The concept sketches are in [`design/concept/`](../design/concept).
 
-Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size), the 0.4.3 fixes, the geometry tools (0.5.0), your 0.5.1 requests, PowerPoint inside Boarded (I3, 0.6.0), the 0.6.1 fixes and the crash report (0.6.2) are done.** Next, in your order (2026-12-09): handwriting to typed text, then fixes in PDF mode, then 3D shapes; M7 waits for the changes you want to make to it; the web version (M8) comes after M7. Answers to the open questions are in section 5.
+Status: **M1–M4, your extra requests, M6 (PDF mode + split screen), the first two improvement steps (0.4.1: speed + PDF navigation; 0.4.2: page backgrounds + eraser size), the 0.4.3 fixes, the geometry tools (0.5.0), your 0.5.1 requests, PowerPoint inside Boarded (I3, 0.6.0), the 0.6.1 fixes, the crash report (0.6.2) and the clean slide show with working PowerPoint buttons (0.6.3) are done.** Next, in your order (2026-12-09): PowerPoint text that shrinks to fit, opening where you left off and restarting after a freeze (every platform), handwriting to typed text (Boarded's own reader or Google's, chosen in settings), then 3D shapes; M7 waits for the changes you want to make to it; the web version (M8) comes after M7. Answers to the open questions are in section 5.
 
 ## 1. What the concept asks for
 
