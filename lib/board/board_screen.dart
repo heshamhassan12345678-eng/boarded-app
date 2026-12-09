@@ -42,6 +42,7 @@ import '../platform.dart';
 import '../tools/tool.dart';
 import '../tools/toolbar.dart';
 import '../widgets/controls.dart';
+import '../health/health.dart';
 import 'actions_menu.dart';
 import 'background_panel.dart';
 import 'board_document.dart';
@@ -66,6 +67,7 @@ class BoardScreen extends StatefulWidget {
     this.pdfOpener,
     this.pdfNotes,
     this.random,
+    this.health,
   });
 
   /// Where the board is loaded from and autosaved to.
@@ -93,6 +95,10 @@ class BoardScreen extends StatefulWidget {
 
   /// The dice and the name picker; a new random one by default.
   final math.Random? random;
+
+  /// The black box: what the app does is noted in it; "Crash report" in the
+  /// actions menu copies it.
+  final Health? health;
 
   @override
   State<BoardScreen> createState() => _BoardScreenState();
@@ -201,6 +207,7 @@ class _BoardScreenState extends State<BoardScreen> {
               notes: _pdfNotes,
               budget: _pdfBudget,
             );
+      widget.health?.event('opened ${kind?.name ?? 'file'}');
       await _pdfLibrary.remember(path);
       if (!mounted) {
         await session.close();
@@ -220,6 +227,7 @@ class _BoardScreenState extends State<BoardScreen> {
       if (session is SlideSession) await _slidesNotice();
     } catch (e) {
       debugPrint('Boarded: could not open $path ($e).');
+      widget.health?.event('could not open ${kind?.name ?? 'file'}: $e');
       if (!mounted) return;
       final message = switch (e) {
         OldPowerPointException(:final message) => message,
@@ -280,6 +288,10 @@ class _BoardScreenState extends State<BoardScreen> {
 
   void _setMode(_Mode mode, {bool? boardLeft}) {
     _scaffold.currentState?.closeEndDrawer();
+    widget.health?.event(
+      'mode ${mode.name}'
+      '${mode == _Mode.split ? ' board ${(boardLeft ?? _boardLeft) ? 'left' : 'right'}' : ''}',
+    );
     if (mode == _Mode.board) _closePdf();
     setState(() {
       _mode = mode;
@@ -340,14 +352,22 @@ class _BoardScreenState extends State<BoardScreen> {
       subtitle: 'Frame times, to check for lag',
       onTap: _toggleSpeed,
     );
+    final report = BoardAction(
+      key: 'action-crash-report',
+      icon: 'report',
+      title: 'Crash report',
+      subtitle: 'If Boarded froze or closed: copy what it saw',
+      onTap: _openCrashReport,
+    );
     return switch (_mode) {
-      _Mode.board => [pdfMode, splitLeft, splitRight, speed],
+      _Mode.board => [pdfMode, splitLeft, splitRight, speed, report],
       _Mode.pdf => [
         board,
         splitLeft,
         splitRight,
         if (_pdf != null) other,
         speed,
+        report,
       ],
       _Mode.split => [
         board,
@@ -361,6 +381,7 @@ class _BoardScreenState extends State<BoardScreen> {
         ),
         if (_pdf != null) other,
         speed,
+        report,
       ],
     };
   }
@@ -375,6 +396,113 @@ class _BoardScreenState extends State<BoardScreen> {
     } catch (e) {
       debugPrint('Boarded: could not keep the speed setting ($e).');
     }
+  }
+
+  /// Boarded froze, crashed or met errors last time: offer the report.
+  void _troubleNotice() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const ValueKey('trouble-notice'),
+          duration: const Duration(seconds: 12),
+          content: const Text('Boarded froze or closed last time.'),
+          action: SnackBarAction(
+            label: 'Copy crash report',
+            onPressed: _copyCrashReport,
+          ),
+        ),
+      );
+  }
+
+  Future<void> _copyCrashReport() async {
+    final health = widget.health;
+    if (health == null) return;
+    final text = await health.report();
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Crash report copied. Paste it in a message to send it.',
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openCrashReport() async {
+    _scaffold.currentState?.closeEndDrawer();
+    final health = widget.health;
+    final native = health?.native;
+    var safe = await native?.safeGraphics();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          key: const ValueKey('crash-report'),
+          title: const Text('Crash report'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  health == null
+                      ? 'The crash log is not running.'
+                      : health.last.troubled
+                      ? 'Last time: ${health.last.problems.join(' ')}'
+                      : 'Last time nothing went wrong that Boarded noticed.',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'The report has your device, what Boarded did in the last '
+                  'two sessions and any errors. It has no drawings or files.',
+                  style: TextStyle(color: BoardedColors.onPanelMuted),
+                ),
+                if (native != null && native.canSwitchGraphics && safe != null)
+                  SwitchListTile(
+                    key: const ValueKey('safe-graphics'),
+                    contentPadding: EdgeInsets.zero,
+                    value: safe!,
+                    title: const Text('Safe graphics'),
+                    subtitle: const Text(
+                      'Older, simpler drawing for boards that freeze. '
+                      'Starts when Boarded opens again.',
+                    ),
+                    onChanged: (on) async {
+                      await native.setSafeGraphics(on);
+                      health?.event(
+                        'safe graphics ${on ? 'on' : 'off'} (next start)',
+                      );
+                      setDialog(() => safe = on);
+                    },
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+            if (health != null)
+              FilledButton(
+                key: const ValueKey('copy-crash-report'),
+                onPressed: () {
+                  Navigator.pop(context);
+                  _copyCrashReport();
+                },
+                child: const Text('Copy crash report'),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   static Future<Directory> _imagesFolder() async => Directory(
@@ -397,6 +525,9 @@ class _BoardScreenState extends State<BoardScreen> {
     );
     _tools.addListener(_toolsChanged);
     _load();
+    if (widget.health?.last.troubled ?? false) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _troubleNotice());
+    }
     _settings.load().then((values) {
       if (mounted && values['showSpeed'] == true) {
         widget.speedMeter?.value = true;
@@ -408,7 +539,13 @@ class _BoardScreenState extends State<BoardScreen> {
   bool _eyedropperHint = false;
 
   /// Any panel can start the eyedropper: close the panels so the board is in view.
+  Tool? _loggedTool;
+
   void _toolsChanged() {
+    if (_tools.tool != _loggedTool) {
+      _loggedTool = _tools.tool;
+      widget.health?.event('tool ${_tools.tool.name}');
+    }
     final waiting = _tools.eyedropper != null;
     if (waiting && !_eyedropperHint) {
       _closePanels();

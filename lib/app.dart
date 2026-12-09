@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'board/board_screen.dart';
+import 'health/health.dart';
 import 'drawing/image_library.dart';
 import 'more/insert_image.dart';
 import 'pdf/pdf_library.dart';
@@ -24,6 +25,7 @@ class BoardedApp extends StatefulWidget {
     this.pdfOpener,
     this.pdfNotes,
     this.random,
+    this.health,
   });
 
   /// Where the board is kept; the app's data folder unless a test passes its own.
@@ -44,6 +46,9 @@ class BoardedApp extends StatefulWidget {
 
   /// The dice and the name picker; tests pass a seeded one so screenshots repeat.
   final math.Random? random;
+
+  /// The black box (freezes and crashes); none in tests.
+  final Health? health;
 
   @override
   State<BoardedApp> createState() => _BoardedAppState();
@@ -78,6 +83,7 @@ class _BoardedAppState extends State<BoardedApp> {
         pdfNotes: widget.pdfNotes,
         random: widget.random,
         speedMeter: _speedMeter,
+        health: widget.health,
       ),
     ),
   );
